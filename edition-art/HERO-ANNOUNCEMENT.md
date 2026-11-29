@@ -42,7 +42,7 @@ being right from the start.
   "title": "Winter 2027",
   "lead": "The future of health is",
   "blanks": ["decided in D.C.?", "prevention?", "human?", "up for debate?"],   // turn one every 3s; after launch they are the section links
-  "cover": "/edition-art/winter/cover-2027-700.webp?v=3",
+  "cover": "/edition-art/winter/cover-2027-700.webp?v=4",
   "link": "/edition-winter",
   "before": { "kicker": "Next edition", "note": "Out December 15", "cta": "Take a sneak peek" },   // the panel's three lines: kicker, title, note
   "after":  { "kicker": "Out now", "note": "Read it now", "cta": "Read the edition" },
