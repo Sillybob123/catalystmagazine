@@ -111,9 +111,11 @@
                      never shows under the loading skeleton or fetches anything while
                      it is near the top). Then it loads its still image; the video waits until the reader is
                      within about 200px, plays muted and looped only while on screen,
-                     and Reduce Motion keeps the still. It takes turns with the side-margin
-                     ad (near the end of <body>): one ad per article view, a different design
-                     each time. To end the sponsorship, delete this <aside> and that block. -->
+                     and Reduce Motion keeps the still. Only one CareCalendar ad shows per
+                     view: on computers with room for the side-margin ad (near the end of
+                     <body>) it shows that one instead, so this one is for phones, smaller
+                     windows and book reviews. A different design each view. To end the
+                     sponsorship, delete this <aside> and that block. -->
                 <aside class="article-ad-wrap" aria-label="Sponsored" hidden>
                     <div class="article-ad-label">Sponsored</div>
                     <a class="cc-motion" href="https://apps.apple.com/app/id6751422803" target="_blank" rel="sponsored noopener"
@@ -147,11 +149,9 @@
                         if (!link) return;
                         var video = link.querySelector('video');
                         var designs = ['which', 'eight', 'family', 'plan'];
-                        // One sponsor ad per article view, taking turns: the end of the article on
-                        // one view, the side margin on the next (where there's room for it), with
-                        // a different design every time. The count lives in localStorage
-                        // (a new reader starts at a random point); the side-margin ad reads the
-                        // same pick.
+                        // A different design on every article view, in turn: the count lives in
+                        // localStorage (a new reader starts at a random point). The side-margin
+                        // ad reads the same pick.
                         var pick = window.ccAdPick;
                         if (!pick) {
                           var n;
@@ -160,8 +160,7 @@
                             if (isNaN(n)) n = Math.floor(Math.random() * 8);
                             localStorage.setItem('ccAdView', String((n + 1) % 1000));
                           } catch (e) { n = Math.floor(Math.random() * 8); }
-                          // over 8 views every design shows in both places, and no two views in a row match
-                          pick = window.ccAdPick = { place: n % 2 ? 'side' : 'end', design: designs[(n + Math.floor(n / 4)) % 4] };
+                          pick = window.ccAdPick = { design: designs[n % 4] };
                         }
                         var design = link.getAttribute('data-design');
                         if (designs.indexOf(design) < 0) design = pick.design;
@@ -224,8 +223,8 @@
 
                         // Wait for the story (articles and book reviews both end with the
                         // newsletter box), then move the ad to just above that box and show
-                        // it, unless this view is the side-margin ad's turn and it has room
-                        // (an article, in a window at least 1260 x 710). Keep watching in case
+                        // it, unless the side-margin ad has room (an article, in a window at
+                        // least 1260 x 710): then that one shows instead. Keep watching in case
                         // the story is drawn again or the window changes size.
                         var detail = document.getElementById('article-detail');
                         var room = window.matchMedia('(min-width: 1260px) and (min-height: 710px)');
@@ -234,7 +233,7 @@
                           var box = detail && detail.querySelector('.article-newsletter');
                           if (!box) return;
                           if (box.previousElementSibling !== wrap) box.parentNode.insertBefore(wrap, box);
-                          wrap.hidden = !!(pick.place === 'side' && room.matches && detail.querySelector('.article-body'));
+                          wrap.hidden = !!(room.matches && detail.querySelector('.article-body'));
                           if (!started) { started = true; start(); }
                         }
                         if (!detail) return;
@@ -258,13 +257,14 @@
 
     <!-- Side-margin sponsor ad: CareCalendar, the Winter 2027 edition's sponsor.
          The "Side-margin ad" block from CareCalendar's catalyst-embed.html: a tall loop
-         (-tall files in /ads/carecalendar/motion/) fixed in the empty margin to the right of
-         the 720px .article-body column. It only shows in windows at least 1260 x 710, fades in
+         (-tall files in /ads/carecalendar/motion/) fixed in the empty margin to the LEFT of
+         the 720px .article-body column (moved from the right, where the reading-progress pill
+         and back-to-top button sit). It only shows in windows at least 1260 x 710, fades in
          once the article text reaches the top of the screen and out when the text ends, and
-         keeps clear of the header, the reading-progress pill and the back-to-top button.
-         Only one CareCalendar ad shows per view: this one and the end-of-article ad take
-         turns from one article view to the next (window.ccAdPick, set by the end ad's script),
-         and on screens without room for this one the end ad always shows.
+         keeps clear of the header. Only one CareCalendar ad shows per view: where this one has
+         room, the end-of-article ad stays hidden; everywhere else (phones, smaller windows,
+         book reviews) the end ad shows. Both use the same design pick (window.ccAdPick, set
+         by the end ad's script), which changes every view.
          Changes for this site: it waits for main.js to draw the story (.article-body isn't in
          the page at first) and asks for its still only on screens with room for it; it also
          steps aside while a wide or full-width picture passes beside it, so it never covers
@@ -281,7 +281,7 @@
       </div>
       <style>
         .cc-side[hidden]{display:none}
-        .cc-side{position:fixed;z-index:30;top:96px;left:calc(50% + 360px);right:0;display:flex;justify-content:center;
+        .cc-side{position:fixed;z-index:30;top:96px;left:0;right:calc(50% + 360px);display:flex;justify-content:center;
           pointer-events:none;opacity:0;visibility:hidden;transform:translateY(8px);
           transition:opacity .7s ease,transform .7s ease,visibility 0s linear .7s}
         .cc-side.is-on{opacity:1;visibility:visible;transform:none;transition:opacity .7s ease,transform .7s ease}
@@ -306,9 +306,8 @@
           var ad = box.querySelector('.cc-side-ad');
           var link = box.querySelector('.cc-side-link'), video = link.querySelector('video');
           var designs = ['which', 'eight', 'family', 'plan'];
-          // Whose turn this view is, and which design (picked by the end-of-article ad's script).
-          var pick = window.ccAdPick || { place: 'side', design: designs[Math.floor(Math.random() * 4)] };
-          if (pick.place !== 'side') return;     // the end-of-article ad's turn
+          // This view's design (picked by the end-of-article ad's script).
+          var pick = window.ccAdPick || { design: designs[Math.floor(Math.random() * 4)] };
           var design = link.getAttribute('data-design');
           if (designs.indexOf(design) < 0) design = pick.design;
           var dir = link.getAttribute('data-dir');
@@ -340,11 +339,11 @@
 
           // A wide or full-width picture beside the ad (it reaches past the text column)?
           function wideBeside(body, top, bottom) {
-            var edge = body.getBoundingClientRect().right + 1;
+            var edge = body.getBoundingClientRect().left - 1;
             var els = body.querySelectorAll('figure, table, iframe, .rt-gallery');
             for (var i = 0; i < els.length; i++) {
               var r = els[i].getBoundingClientRect();
-              if (r.right > edge && r.bottom > top - 24 && r.top < bottom + 24) return true;
+              if (r.left < edge && r.bottom > top - 24 && r.top < bottom + 24) return true;
             }
             return false;
           }
