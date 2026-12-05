@@ -72,7 +72,9 @@ const shippedVideoPatterns = [
   /^beta\/articles\/[^/]+\.mp4$/,
   /^beta\/book-reviews\/[^/]+\.mp4$/,
   /^beta\/brain-teaser\/[^/]+\.mp4$/,
-  /^beta\/masthead\/[^/]+\.mp4$/
+  /^beta\/masthead\/[^/]+\.mp4$/,
+  // CareCalendar sponsor ad at the end of every article (article.html)
+  /^ads\/carecalendar\/motion\/[^/]+\.mp4$/
 ];
 
 // Credentials must never reach the public bundle, even when they sit in the

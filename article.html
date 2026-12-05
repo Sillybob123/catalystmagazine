@@ -102,6 +102,128 @@
                     <!-- Article content will be rendered by JavaScript -->
                 </div>
 
+                <!-- Sponsor slot: CareCalendar, the Winter 2027 edition's sponsor.
+                     "Option A" (motion ad) from CareCalendar's catalyst-embed.html;
+                     files in /ads/carecalendar/motion/ (shipped by
+                     scripts/build-cloudflare.js, kept in git by .gitignore).
+                     Its script moves it to just above the dark newsletter box once
+                     main.js has rendered the story; until then it stays hidden (so it
+                     never shows under the loading skeleton or fetches anything while
+                     it is near the top). Then it loads its still image; the video waits until the reader is
+                     within about 200px, plays muted and looped only while on screen,
+                     and Reduce Motion keeps the still. To end the sponsorship,
+                     delete this <aside>. -->
+                <aside class="article-ad-wrap" aria-label="Sponsored" hidden>
+                    <div class="article-ad-label">Sponsored</div>
+                    <a class="cc-motion" href="https://apps.apple.com/app/id6751422803" target="_blank" rel="sponsored noopener"
+                       data-design="random" data-dir="/ads/carecalendar/motion/"
+                       aria-label="CareCalendar: a free iPhone app that builds your screening plan from your health and family history, with reminders. Opens the App Store.">
+                        <video muted loop playsinline disablepictureinpicture preload="none" aria-hidden="true" tabindex="-1"></video>
+                    </a>
+                    <style>
+                        body[data-page="article"] .article-ad-wrap{max-width:720px;margin:56px auto 0;padding:0;text-align:center}
+                        body[data-page="article"] .article-ad-wrap[hidden]{display:none}
+                        body[data-page="article"] .article-ad-label{font-family:var(--sans,"Inter",system-ui,sans-serif);font-size:11px;font-weight:600;
+                          letter-spacing:.16em;text-transform:uppercase;color:var(--ink-muted,#6e6e73);margin-bottom:12px}
+                        .cc-motion{position:relative;display:block;max-width:672px;margin:0 auto;aspect-ratio:672/280;
+                          border-radius:20px;overflow:hidden;isolation:isolate;background:#f6f5f1;-webkit-tap-highlight-color:transparent}
+                        .cc-motion video{display:block;width:100%;height:100%;object-fit:cover;pointer-events:none}
+                        .cc-motion-img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;opacity:0;pointer-events:none}
+                        .cc-motion-img.is-on{opacity:1}
+                        .cc-motion::after{content:"";position:absolute;inset:0;border-radius:inherit;pointer-events:none;
+                          box-shadow:inset 0 0 0 1px rgba(20,30,28,.08)}
+                        .cc-motion:focus-visible{outline:2px solid #1d6a62;outline-offset:3px}
+                        @media (max-width:600px){
+                          body[data-page="article"] .article-ad-wrap{margin:44px auto 0}
+                          body[data-page="article"] .article-ad-label{letter-spacing:.14em;margin-bottom:10px}
+                          .cc-motion{aspect-ratio:1/1;max-width:420px}
+                        }
+                    </style>
+                    <script>
+                      (function () {
+                        var wrap = document.currentScript.parentNode;
+                        var link = wrap.querySelector('.cc-motion');
+                        if (!link) return;
+                        var video = link.querySelector('video');
+                        var designs = ['which', 'eight', 'family', 'plan'];
+                        var design = link.getAttribute('data-design');
+                        if (designs.indexOf(design) < 0) design = designs[Math.floor(Math.random() * designs.length)];
+                        var dir = link.getAttribute('data-dir');
+                        var phone = window.matchMedia('(max-width: 600px)');
+                        var still = window.matchMedia('(prefers-reduced-motion: reduce)');
+                        var name = function () { return design + (phone.matches ? '-square' : '-wide'); };
+                        var visible = false;
+                        // Safari (every iOS browser too) gets the same .mp4 through an <img>
+                        // laid over the video's still: it loops silently with no play button,
+                        // even in Low Power Mode, where a <video> may not start (the site's
+                        // other loops do the same, see js/articles.js heroLoop). If the <img>
+                        // can't show it, Safari falls back to the <video>.
+                        var apple = /Apple/.test(navigator.vendor || '');
+                        var img = null;
+
+                        function dropImg() { if (img) { img.onload = img.onerror = null; img.remove(); img = null; } }
+
+                        function update() {
+                          video.poster = dir + name() + '-poster.jpg';
+                          if (still.matches) {
+                            dropImg();
+                            if (video.getAttribute('src')) { video.pause(); video.removeAttribute('src'); video.load(); }
+                            return;
+                          }
+                          var src = dir + name() + '.mp4';
+                          if (apple) {
+                            if (visible && (!img || img.getAttribute('src') !== src)) {
+                              if (!img) {
+                                img = new Image();
+                                img.className = 'cc-motion-img';
+                                img.alt = ''; img.setAttribute('aria-hidden', 'true'); img.decoding = 'async';
+                                img.onload = function () { img.classList.add('is-on'); };
+                                img.onerror = function () { dropImg(); apple = false; update(); };
+                                link.appendChild(img);
+                              }
+                              img.classList.remove('is-on');
+                              img.setAttribute('src', src);
+                            }
+                            if (img) img.hidden = !visible; // an <img> can't pause: take it off the page while it's out of view
+                            return;
+                          }
+                          if (visible && video.getAttribute('src') !== src) video.setAttribute('src', src);
+                          if (visible) { video.muted = true; var p = video.play(); if (p && p.catch) p.catch(function () {}); }
+                          else if (!video.paused) video.pause();
+                        }
+
+                        function start() {
+                          if ('IntersectionObserver' in window) {
+                            new IntersectionObserver(function (entries) {
+                              visible = entries[0].isIntersecting;
+                              update();
+                            }, { rootMargin: '200px 0px', threshold: 0 }).observe(link);
+                          } else {
+                            visible = true;
+                          }
+                          if (phone.addEventListener) { phone.addEventListener('change', update); still.addEventListener('change', update); }
+                          update();
+                        }
+
+                        // Wait for the story (articles and book reviews both end with the
+                        // newsletter box), then move the ad to just above that box and show
+                        // it. Keep watching in case the story is drawn again.
+                        var detail = document.getElementById('article-detail');
+                        var started = false;
+                        function place() {
+                          var box = detail && detail.querySelector('.article-newsletter');
+                          if (!box) return;
+                          if (box.previousElementSibling !== wrap) box.parentNode.insertBefore(wrap, box);
+                          wrap.hidden = false;
+                          if (!started) { started = true; start(); }
+                        }
+                        if (!detail) return;
+                        place();
+                        new MutationObserver(place).observe(detail, { childList: true });
+                      })();
+                    </script>
+                </aside>
+
                 <!-- Related Articles Section -->
                 <div class="related-articles-wrap">
                     <h2 class="section-title" style="text-align: center; margin-bottom: 40px;">More Articles</h2>

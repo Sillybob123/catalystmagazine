@@ -72,6 +72,8 @@ build/
 !/beta/book-reviews/*.mp4
 !/beta/brain-teaser/*.mp4
 !/beta/masthead/*.mp4
+# CareCalendar sponsor ad at the end of every article (article.html)
+!/ads/carecalendar/motion/*.mp4
 
 # Local source PNGs for hero book covers — converted to /images/book-reviews/*.webp
 # which is what actually ships. Keep the heavy originals out of the repo.
