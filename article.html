@@ -111,8 +111,9 @@
                      never shows under the loading skeleton or fetches anything while
                      it is near the top). Then it loads its still image; the video waits until the reader is
                      within about 200px, plays muted and looped only while on screen,
-                     and Reduce Motion keeps the still. To end the sponsorship,
-                     delete this <aside>. -->
+                     and Reduce Motion keeps the still. It takes turns with the side-margin
+                     ad (near the end of <body>): one ad per article view, a different design
+                     each time. To end the sponsorship, delete this <aside> and that block. -->
                 <aside class="article-ad-wrap" aria-label="Sponsored" hidden>
                     <div class="article-ad-label">Sponsored</div>
                     <a class="cc-motion" href="https://apps.apple.com/app/id6751422803" target="_blank" rel="sponsored noopener"
@@ -146,14 +147,24 @@
                         if (!link) return;
                         var video = link.querySelector('video');
                         var designs = ['which', 'eight', 'family', 'plan'];
-                        var used = window.ccAdsUsed = window.ccAdsUsed || [];   // shared with the side-margin ad
-                        var design = link.getAttribute('data-design');
-                        if (designs.indexOf(design) < 0) {
-                          var pool = designs.filter(function (d) { return used.indexOf(d) < 0; });
-                          if (!pool.length) pool = designs;
-                          design = pool[Math.floor(Math.random() * pool.length)];
+                        // One sponsor ad per article view, taking turns: the end of the article on
+                        // one view, the side margin on the next (where there's room for it), with
+                        // a different design every time. The count lives in localStorage
+                        // (a new reader starts at a random point); the side-margin ad reads the
+                        // same pick.
+                        var pick = window.ccAdPick;
+                        if (!pick) {
+                          var n;
+                          try {
+                            n = parseInt(localStorage.getItem('ccAdView'), 10);
+                            if (isNaN(n)) n = Math.floor(Math.random() * 8);
+                            localStorage.setItem('ccAdView', String((n + 1) % 1000));
+                          } catch (e) { n = Math.floor(Math.random() * 8); }
+                          // over 8 views every design shows in both places, and no two views in a row match
+                          pick = window.ccAdPick = { place: n % 2 ? 'side' : 'end', design: designs[(n + Math.floor(n / 4)) % 4] };
                         }
-                        used.push(design);
+                        var design = link.getAttribute('data-design');
+                        if (designs.indexOf(design) < 0) design = pick.design;
                         var dir = link.getAttribute('data-dir');
                         var phone = window.matchMedia('(max-width: 600px)');
                         var still = window.matchMedia('(prefers-reduced-motion: reduce)');
@@ -213,19 +224,23 @@
 
                         // Wait for the story (articles and book reviews both end with the
                         // newsletter box), then move the ad to just above that box and show
-                        // it. Keep watching in case the story is drawn again.
+                        // it, unless this view is the side-margin ad's turn and it has room
+                        // (an article, in a window at least 1260 x 710). Keep watching in case
+                        // the story is drawn again or the window changes size.
                         var detail = document.getElementById('article-detail');
+                        var room = window.matchMedia('(min-width: 1260px) and (min-height: 710px)');
                         var started = false;
                         function place() {
                           var box = detail && detail.querySelector('.article-newsletter');
                           if (!box) return;
                           if (box.previousElementSibling !== wrap) box.parentNode.insertBefore(wrap, box);
-                          wrap.hidden = false;
+                          wrap.hidden = !!(pick.place === 'side' && room.matches && detail.querySelector('.article-body'));
                           if (!started) { started = true; start(); }
                         }
                         if (!detail) return;
                         place();
                         new MutationObserver(place).observe(detail, { childList: true });
+                        if (room.addEventListener) room.addEventListener('change', place);
                       })();
                     </script>
                 </aside>
@@ -246,8 +261,10 @@
          (-tall files in /ads/carecalendar/motion/) fixed in the empty margin to the right of
          the 720px .article-body column. It only shows in windows at least 1260 x 710, fades in
          once the article text reaches the top of the screen and out when the text ends, and
-         keeps clear of the header, the reading-progress pill and the back-to-top button. It
-         picks a different design from the end-of-article ad (window.ccAdsUsed).
+         keeps clear of the header, the reading-progress pill and the back-to-top button.
+         Only one CareCalendar ad shows per view: this one and the end-of-article ad take
+         turns from one article view to the next (window.ccAdPick, set by the end ad's script),
+         and on screens without room for this one the end ad always shows.
          Changes for this site: it waits for main.js to draw the story (.article-body isn't in
          the page at first) and asks for its still only on screens with room for it; it also
          steps aside while a wide or full-width picture passes beside it, so it never covers
@@ -289,14 +306,11 @@
           var ad = box.querySelector('.cc-side-ad');
           var link = box.querySelector('.cc-side-link'), video = link.querySelector('video');
           var designs = ['which', 'eight', 'family', 'plan'];
-          var used = window.ccAdsUsed = window.ccAdsUsed || [];
+          // Whose turn this view is, and which design (picked by the end-of-article ad's script).
+          var pick = window.ccAdPick || { place: 'side', design: designs[Math.floor(Math.random() * 4)] };
+          if (pick.place !== 'side') return;     // the end-of-article ad's turn
           var design = link.getAttribute('data-design');
-          if (designs.indexOf(design) < 0) {
-            var pool = designs.filter(function (d) { return used.indexOf(d) < 0; });
-            if (!pool.length) pool = designs;
-            design = pool[Math.floor(Math.random() * pool.length)];
-          }
-          used.push(design);
+          if (designs.indexOf(design) < 0) design = pick.design;
           var dir = link.getAttribute('data-dir');
           var still = window.matchMedia('(prefers-reduced-motion: reduce)');
           var room = window.matchMedia('(min-width: 1260px) and (min-height: 710px)');
