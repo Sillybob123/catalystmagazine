@@ -54,7 +54,7 @@
 
     <link rel="stylesheet" href="/css/styles.css?v=20260925-review">
     <link rel="stylesheet" href="/css/magazine.css?v=9">
-    <link rel="stylesheet" href="/css/edition.css?v=16">
+    <link rel="stylesheet" href="/css/edition.css?v=17">
     <style>
       /* Winter: a night hero over a light frost page */
       body.wx-winter {
@@ -100,7 +100,14 @@
 
       /* Contents by section: "The future of health is …" heads each of the
          four sections, four covers across (two on tablets and phones) */
-      body.wx-winter .wx-grid-parts { --cols: 4; row-gap: clamp(36px, 4vw, 56px); justify-content: flex-start; }
+      body.wx-winter .wx-grid-parts { --cols: 2; row-gap: clamp(40px, 4.4vw, 60px); justify-content: flex-start; }
+      /* covers are landscape (16:9), as they show on the article pages */
+      body.wx-winter .wx-story-img { aspect-ratio: 16 / 9; }
+      /* a title's second half (after its colon) sits under it, smaller */
+      body.wx-winter .wx-story h3 .wx-story-t2 { display: block; margin-top: .32em; font: 500 .74em/1.32 var(--wx-sans); letter-spacing: -0.005em; color: var(--wx-ink-2); }
+      .wx-vh { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
+      /* each section's "A note from the editor" sits under its heading */
+      .wx-part .wx-note-btn { grid-column: 2 / -1; justify-self: start; margin-top: 10px; }
       .wx-part {
         flex: 0 0 100%; display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: baseline; gap: 6px 18px;
         margin: clamp(10px, 2vw, 28px) 0 calc(-1 * clamp(8px, 1.4vw, 20px)); padding-top: 16px; border-top: 1px solid var(--wx-ink);
@@ -119,8 +126,15 @@
       body.wx-winter #wx-title .wx-blank { display: inline-block; width: 1.5em; height: .8em; margin-left: .14em; vertical-align: baseline;
         border-bottom: .075em solid var(--wx-accent); }
       body.wx-winter .wx-lock { left: 12px; top: 12px; transform: none; min-height: 32px; padding: 0 12px; }
+      @media (max-width: 639px) {
+        body.wx-winter .wx-grid-parts { --cols: 1; row-gap: 40px; }
+        body.wx-winter .wx-story h3 { font-size: 19px; }
+        body.wx-winter .wx-story-dek { display: -webkit-box; font-size: 15.5px; -webkit-line-clamp: 3; }
+        body.wx-winter .wx-story-by span { display: inline; }
+      }
       @media (max-width: 560px) {
         .wx-part { grid-template-columns: auto minmax(0, 1fr); }
+        .wx-part .wx-note-btn { grid-column: 1 / -1; }
         .wx-part-n { display: none; }
         .wx-part-t { font-size: 21px; }
       }
@@ -160,7 +174,7 @@
                         <a class="wx-btn wx-btn-light" href="#stories">Preview the edition
                             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M12 5v14M6 13l6 6 6-6"/></svg>
                         </a>
-                        <span class="wx-meta"><span data-wx-count>14 stories</span> &middot; Out December 15</span>
+                        <span class="wx-meta"><span data-wx-count>16 stories</span> &middot; Out December 15</span>
                     </div>
                 </div>
 
@@ -182,7 +196,7 @@
         <section class="wx-stories" id="stories" aria-labelledby="wx-stories-title">
             <div class="wx-wrap">
                 <header class="wx-sec-head">
-                    <div class="wx-folio"><span>The Winter Edition</span><span>Contents</span><span data-wx-count>14 stories</span></div>
+                    <div class="wx-folio"><span>The Winter Edition</span><span>Contents</span><span data-wx-count>16 stories</span></div>
                     <div class="wx-sec-grid">
                         <h2 id="wx-stories-title">Inside <em>this edition.</em></h2>
                         <p class="intro">Four sections, one question. Researchers, clinicians and students across the District, and the ideas they are testing this season.</p>
@@ -190,138 +204,184 @@
                 </header>
 
                 <div class="wx-grid wx-grid-parts" id="wx-stories">
-                    <!-- The Winter 2027 pieces, by section (working titles; update them as
-                         the drafts settle). Art: /edition-art/winter/2027/, one editorial
-                         collage per piece, one palette per section. data-cover marks the three
-                         stories named on the cover. -->
-                    <div class="wx-part"><span class="wx-part-no">01</span><h3 class="wx-part-t">The future of health is <em>decided in D.C.?</em></h3><span class="wx-part-n">4 stories</span></div>
+                    <!-- The Winter 2027 pieces, by section, in the editors' order. Titles and
+                         deks are the ones in the latest drafts in the shared drive (Dec 9);
+                         where a draft has no dek, the dek is from the editors' covers + titles doc.
+                         Art: /edition-art/winter/2027/<slug>-{800,1600}.webp, 16:9, one cover per piece.
+                         data-cover marks the three stories named on the cover. Each section's
+                         "A note from the editor" button opens the <template> after it (js/edition.js). -->
+                    <div class="wx-part"><span class="wx-part-no">01</span><h3 class="wx-part-t">The future of health is <em>decided in D.C.?</em></h3><span class="wx-part-n">4 stories</span>
+                        <button type="button" class="wx-note-btn" data-wx-note="wx-note-dc" aria-haspopup="dialog"><span class="wx-note-btn-ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20h4L19 9a2.83 2.83 0 0 0-4-4L4 16v4z"/><path d="M13.5 6.5l4 4"/></svg></span><span class="wx-note-btn-t">A note from the editor</span><span class="wx-note-btn-by">Belinda Li</span><svg class="wx-note-btn-arrow" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></button></div>
+                    <template id="wx-note-dc">
+                        <p class="wx-note-kicker">A note from the editor</p>
+                        <h3 class="wx-note-title">The future of health is <em>decided in D.C.?</em></h3>
+                        <p class="wx-note-body">Scientific evidence is only one input in how health care evolves. Funding priorities, regulatory standards, and coverage rules, many of them set in D.C., help decide which findings reach patients and which don&rsquo;t. These pieces examine how those decisions get made and how they play out across different corners of medicine, from public health to the products on pharmacy shelves.</p>
+                        <p class="wx-note-sign"><span class="wx-note-name">Belinda Li</span><span class="wx-note-role">Section editor &middot; Decided in D.C.?</span></p>
+                    </template>
                     <article class="wx-story">
                         <a href="/edition-winter#stories">
-                            <div class="wx-story-img"><img src="/edition-art/winter/2027/pediatric-cancer-900.webp?v=3" srcset="/edition-art/winter/2027/pediatric-cancer-480.webp?v=3 480w, /edition-art/winter/2027/pediatric-cancer-900.webp?v=3 900w" sizes="(max-width: 1023px) 50vw, 300px" alt="" width="900" height="1125" loading="lazy" decoding="async"></div>
+                            <div class="wx-story-img"><img src="/edition-art/winter/2027/before-the-breakthrough-800.webp?v=4" srcset="/edition-art/winter/2027/before-the-breakthrough-800.webp?v=4 800w, /edition-art/winter/2027/before-the-breakthrough-1600.webp?v=4 1600w" sizes="(max-width: 639px) 100vw, (max-width: 1023px) 50vw, 600px" alt="" width="800" height="450" loading="lazy" decoding="async"></div>
                             <p class="wx-story-kicker">Decided in D.C.</p>
-                            <h3>From Novel Therapies to Clinical Trials</h3>
-                            <p class="wx-story-dek">How a pediatric oncologist at Children&rsquo;s National is developing new treatments for rare childhood cancers, a few miles from where the funding decisions are made.</p>
+                            <h3>Before the Breakthrough</h3>
+                            <p class="wx-story-dek">How scientific review decides which biomedical research gets a chance. Inside the NIH&rsquo;s Center for Scientific Review.</p>
+                            <p class="wx-story-by">By Shraddha Pandya <span>&middot; Feature</span></p>
+                        </a>
+                    </article>
+                    <article class="wx-story">
+                        <a href="/edition-winter#stories">
+                            <div class="wx-story-img"><img src="/edition-art/winter/2027/what-should-be-done-800.webp?v=4" srcset="/edition-art/winter/2027/what-should-be-done-800.webp?v=4 800w, /edition-art/winter/2027/what-should-be-done-1600.webp?v=4 1600w" sizes="(max-width: 639px) 100vw, (max-width: 1023px) 50vw, 600px" alt="" width="800" height="450" loading="lazy" decoding="async"></div>
+                            <p class="wx-story-kicker">Decided in D.C.</p>
+                            <h3>What Should Be Done</h3>
+                            <p class="wx-story-dek">Medicine can tell doctors what&rsquo;s possible &mdash; not what&rsquo;s right. Georgetown&rsquo;s new NIH-funded MD/PhD program is the only one where physicians can earn a PhD in philosophy, training to answer those questions a short drive from where national health policy is forged.</p>
+                            <p class="wx-story-by">By Aidan Schurr <span>&middot; Feature</span></p>
+                        </a>
+                    </article>
+                    <article class="wx-story">
+                        <a href="/edition-winter#stories">
+                            <div class="wx-story-img"><img src="/edition-art/winter/2027/from-novel-therapies-to-clinical-trials-800.webp?v=4" srcset="/edition-art/winter/2027/from-novel-therapies-to-clinical-trials-800.webp?v=4 800w, /edition-art/winter/2027/from-novel-therapies-to-clinical-trials-1600.webp?v=4 1600w" sizes="(max-width: 639px) 100vw, (max-width: 1023px) 50vw, 600px" alt="" width="800" height="450" loading="lazy" decoding="async"></div>
+                            <p class="wx-story-kicker">Decided in D.C.</p>
+                            <h3>From Novel Therapies to Clinical Trials<span class="wx-vh">: </span><span class="wx-story-t2">The Decisions Helping to Shape Pediatric Cancer Treatment</span></h3>
+                            <p class="wx-story-dek">How researchers, policymakers, and patient advocates navigate the complex influence of policy on scientific progress</p>
                             <p class="wx-story-by">By Jada Traynor <span>&middot; Feature</span></p>
                         </a>
                     </article>
                     <article class="wx-story">
                         <a href="/edition-winter#stories">
-                            <div class="wx-story-img"><img src="/edition-art/winter/2027/before-the-breakthrough-900.webp?v=3" srcset="/edition-art/winter/2027/before-the-breakthrough-480.webp?v=3 480w, /edition-art/winter/2027/before-the-breakthrough-900.webp?v=3 900w" sizes="(max-width: 1023px) 50vw, 300px" alt="" width="900" height="1125" loading="lazy" decoding="async"></div>
+                            <div class="wx-story-img"><img src="/edition-art/winter/2027/the-cost-of-coverage-800.webp?v=4" srcset="/edition-art/winter/2027/the-cost-of-coverage-800.webp?v=4 800w, /edition-art/winter/2027/the-cost-of-coverage-1600.webp?v=4 1600w" sizes="(max-width: 639px) 100vw, (max-width: 1023px) 50vw, 600px" alt="" width="800" height="450" loading="lazy" decoding="async"></div>
                             <p class="wx-story-kicker">Decided in D.C.</p>
-                            <h3>Before the Breakthrough</h3>
-                            <p class="wx-story-dek">Before a discovery can reach patients, a panel of scientists decides whether it gets a chance. Inside the NIH&rsquo;s Center for Scientific Review.</p>
+                            <h3>The Cost of Coverage<span class="wx-vh">: </span><span class="wx-story-t2">How H.R. 1 is Reshaping Medicaid and State Budgets</span></h3>
+                            <p class="wx-story-dek">As federal Medicaid changes take effect, states face difficult financial decisions about healthcare funding, public services and the long-term sustainability of coverage.</p>
                             <p class="wx-story-by">By Shraddha Pandya <span>&middot; Feature</span></p>
                         </a>
                     </article>
-                    <article class="wx-story">
-                        <a href="/edition-winter#stories">
-                            <div class="wx-story-img"><img src="/edition-art/winter/2027/the-access-gap-900.webp?v=3" srcset="/edition-art/winter/2027/the-access-gap-480.webp?v=3 480w, /edition-art/winter/2027/the-access-gap-900.webp?v=3 900w" sizes="(max-width: 1023px) 50vw, 300px" alt="" width="900" height="1125" loading="lazy" decoding="async"></div>
-                            <p class="wx-story-kicker">Decided in D.C.</p>
-                            <h3>The Access Gap</h3>
-                            <p class="wx-story-dek">As changes to Medicaid reach the District, who will be able to benefit from the future of medicine?</p>
-                            <p class="wx-story-by">By Shraddha Pandya <span>&middot; Feature</span></p>
-                        </a>
-                    </article>
-                    <article class="wx-story">
-                        <a href="/edition-winter#stories">
-                            <div class="wx-story-img"><img src="/edition-art/winter/2027/doctor-doctors-900.webp?v=3" srcset="/edition-art/winter/2027/doctor-doctors-480.webp?v=3 480w, /edition-art/winter/2027/doctor-doctors-900.webp?v=3 900w" sizes="(max-width: 1023px) 50vw, 300px" alt="" width="900" height="1125" loading="lazy" decoding="async"></div>
-                            <p class="wx-story-kicker">Decided in D.C.</p>
-                            <h3>Training the Doctor-Doctors of D.C.</h3>
-                            <p class="wx-story-dek">Georgetown&rsquo;s MD/PhD program is now the capital&rsquo;s first funded by the NIH to train physician-scientists.</p>
-                            <p class="wx-story-by">By Aidan Schurr <span>&middot; Feature</span></p>
-                        </a>
-                    </article>
-                    <div class="wx-part"><span class="wx-part-no">02</span><h3 class="wx-part-t">The future of health is <em>prevention?</em></h3><span class="wx-part-n">4 stories</span></div>
-                    <article class="wx-story">
-                        <a href="/edition-winter#stories">
-                            <div class="wx-story-img"><img src="/edition-art/winter/2027/beyond-just-hormones-900.webp?v=3" srcset="/edition-art/winter/2027/beyond-just-hormones-480.webp?v=3 480w, /edition-art/winter/2027/beyond-just-hormones-900.webp?v=3 900w" sizes="(max-width: 1023px) 50vw, 300px" alt="" width="900" height="1125" loading="lazy" decoding="async"></div>
-                            <p class="wx-story-kicker">Prevention</p>
-                            <h3>Beyond &ldquo;Just Hormones&rdquo;</h3>
-                            <p class="wx-story-dek">In Dr. Jessica Mong&rsquo;s lab, researchers are tracing how ovarian hormones shape sleep across a lifetime.</p>
-                            <p class="wx-story-by">By Ginger Taurek <span>&middot; Feature</span></p>
-                        </a>
-                    </article>
-                    <article class="wx-story">
-                        <a href="/edition-winter#stories">
-                            <div class="wx-story-img"><img src="/edition-art/winter/2027/check-it-out-900.webp?v=3" srcset="/edition-art/winter/2027/check-it-out-480.webp?v=3 480w, /edition-art/winter/2027/check-it-out-900.webp?v=3 900w" sizes="(max-width: 1023px) 50vw, 300px" alt="" width="900" height="1125" loading="lazy" decoding="async"></div>
-                            <p class="wx-story-kicker">Prevention</p>
-                            <h3>Check It Out!</h3>
-                            <p class="wx-story-dek">A mobile unit brings drug checking, wound care and testing to the Baltimore neighborhoods hit hardest by overdose.</p>
-                            <p class="wx-story-by">By Cameron Fields <span>&middot; Feature</span></p>
-                        </a>
-                    </article>
+                    <div class="wx-part"><span class="wx-part-no">02</span><h3 class="wx-part-t">The future of health is <em>prevention?</em></h3><span class="wx-part-n">4 stories</span>
+                        <button type="button" class="wx-note-btn" data-wx-note="wx-note-prevention" aria-haspopup="dialog"><span class="wx-note-btn-ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20h4L19 9a2.83 2.83 0 0 0-4-4L4 16v4z"/><path d="M13.5 6.5l4 4"/></svg></span><span class="wx-note-btn-t">A note from the editor</span><span class="wx-note-btn-by">Aidan Schurr</span><svg class="wx-note-btn-arrow" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></button></div>
+                    <template id="wx-note-prevention">
+                        <p class="wx-note-kicker">A note from the editor</p>
+                        <h3 class="wx-note-title">The future of health is <em>prevention?</em></h3>
+                        <p class="wx-note-body">Prevention is one of the most widely endorsed ideas in medicine, yet the health system is built mostly around treatment. Treatment usually begins once a disease is visible and focuses on the organ or symptom where the disease shows up. But the body works as a connected system, and so do the causes of disease, which often build over years through environmental and everyday exposures. This section looks at what it takes to intervene earlier, and how understanding the body as a whole could change outcomes later.</p>
+                        <p class="wx-note-sign"><span class="wx-note-name">Aidan Schurr</span><span class="wx-note-role">Section editor &middot; Prevention?</span></p>
+                    </template>
                     <article class="wx-story" data-cover>
                         <a href="/edition-winter#stories">
-                            <div class="wx-story-img"><img src="/edition-art/winter/2027/pesticides-and-parkinsons-900.webp?v=3" srcset="/edition-art/winter/2027/pesticides-and-parkinsons-480.webp?v=3 480w, /edition-art/winter/2027/pesticides-and-parkinsons-900.webp?v=3 900w" sizes="(max-width: 1023px) 50vw, 300px" alt="" width="900" height="1125" loading="lazy" decoding="async"></div>
+                            <div class="wx-story-img"><img src="/edition-art/winter/2027/parkinsons-disease-is-it-preventable-800.webp?v=4" srcset="/edition-art/winter/2027/parkinsons-disease-is-it-preventable-800.webp?v=4 800w, /edition-art/winter/2027/parkinsons-disease-is-it-preventable-1600.webp?v=4 1600w" sizes="(max-width: 639px) 100vw, (max-width: 1023px) 50vw, 600px" alt="" width="800" height="450" loading="lazy" decoding="async"></div>
                             <p class="wx-story-kicker">Prevention</p>
-                            <h3>Pesticides and Parkinson&rsquo;s</h3>
-                            <p class="wx-story-dek">A Georgetown neuroscientist on the herbicide paraquat, the brain cells it harms, and the debate over banning it.</p>
+                            <h3>Parkinson&rsquo;s Disease: Is it Preventable?</h3>
+                            <p class="wx-story-dek">A Georgetown neuroscientist on the herbicide paraquat, the brain cells it harms, and the fight over banning it.</p>
                             <p class="wx-story-by">By Izzy Lubinsky <span>&middot; Feature</span></p>
                         </a>
                     </article>
                     <article class="wx-story">
                         <a href="/edition-winter#stories">
-                            <div class="wx-story-img"><img src="/edition-art/winter/2027/the-disease-we-almost-left-behind-900.webp?v=3" srcset="/edition-art/winter/2027/the-disease-we-almost-left-behind-480.webp?v=3 480w, /edition-art/winter/2027/the-disease-we-almost-left-behind-900.webp?v=3 900w" sizes="(max-width: 1023px) 50vw, 300px" alt="" width="900" height="1125" loading="lazy" decoding="async"></div>
+                            <div class="wx-story-img"><img src="/edition-art/winter/2027/the-disease-we-almost-left-behind-800.webp?v=4" srcset="/edition-art/winter/2027/the-disease-we-almost-left-behind-800.webp?v=4 800w, /edition-art/winter/2027/the-disease-we-almost-left-behind-1600.webp?v=4 1600w" sizes="(max-width: 639px) 100vw, (max-width: 1023px) 50vw, 600px" alt="" width="800" height="450" loading="lazy" decoding="async"></div>
                             <p class="wx-story-kicker">Prevention</p>
-                            <h3>The Disease We Almost Left Behind</h3>
-                            <p class="wx-story-dek">Measles is back in the United States. What its return reveals about preventing the next outbreak.</p>
+                            <h3>The Disease We Almost Left Behind<span class="wx-vh">: </span><span class="wx-story-t2">What the Return of Measles Means for Future Outbreak Prevention</span></h3>
+                            <p class="wx-story-dek">Small gaps in vaccination coverage and disease surveillance are allowing measles to spread again. Detecting those gaps early may be key to preventing the next outbreak.</p>
                             <p class="wx-story-by">By Shraddha Pandya <span>&middot; Feature</span></p>
                         </a>
                     </article>
-                    <div class="wx-part"><span class="wx-part-no">03</span><h3 class="wx-part-t">The future of health is <em>human?</em></h3><span class="wx-part-n">2 stories</span></div>
                     <article class="wx-story">
                         <a href="/edition-winter#stories">
-                            <div class="wx-story-img"><img src="/edition-art/winter/2027/the-architecture-of-medical-decisions-900.webp?v=3" srcset="/edition-art/winter/2027/the-architecture-of-medical-decisions-480.webp?v=3 480w, /edition-art/winter/2027/the-architecture-of-medical-decisions-900.webp?v=3 900w" sizes="(max-width: 1023px) 50vw, 300px" alt="" width="900" height="1125" loading="lazy" decoding="async"></div>
+                            <div class="wx-story-img"><img src="/edition-art/winter/2027/check-it-out-800.webp?v=4" srcset="/edition-art/winter/2027/check-it-out-800.webp?v=4 800w, /edition-art/winter/2027/check-it-out-1600.webp?v=4 1600w" sizes="(max-width: 639px) 100vw, (max-width: 1023px) 50vw, 600px" alt="" width="800" height="450" loading="lazy" decoding="async"></div>
+                            <p class="wx-story-kicker">Prevention</p>
+                            <h3>Check It Out<span class="wx-vh">: </span><span class="wx-story-t2">Mobilizing Harm Reduction</span></h3>
+                            <p class="wx-story-dek">A mobile harm reduction unit that changes what it means to provide people with accessible care.</p>
+                            <p class="wx-story-by">By Cameron Fields <span>&middot; Feature</span></p>
+                        </a>
+                    </article>
+                    <article class="wx-story">
+                        <a href="/edition-winter#stories">
+                            <div class="wx-story-img"><img src="/edition-art/winter/2027/beyond-just-hormones-800.webp?v=4" srcset="/edition-art/winter/2027/beyond-just-hormones-800.webp?v=4 800w, /edition-art/winter/2027/beyond-just-hormones-1600.webp?v=4 1600w" sizes="(max-width: 639px) 100vw, (max-width: 1023px) 50vw, 600px" alt="" width="800" height="450" loading="lazy" decoding="async"></div>
+                            <p class="wx-story-kicker">Prevention</p>
+                            <h3>Beyond &ldquo;Just Hormones&rdquo;<span class="wx-vh">: </span><span class="wx-story-t2">Connecting Estrogen, the Brain, and Sleep</span></h3>
+                            <p class="wx-story-dek">In Dr. Jessica Mong&rsquo;s lab, researchers trace how ovarian hormones shape the brain and sleep across a lifetime.</p>
+                            <p class="wx-story-by">By Ginger Taurek <span>&middot; Feature</span></p>
+                        </a>
+                    </article>
+                    <div class="wx-part"><span class="wx-part-no">03</span><h3 class="wx-part-t">The future of health is <em>human?</em></h3><span class="wx-part-n">4 stories</span>
+                        <button type="button" class="wx-note-btn" data-wx-note="wx-note-human" aria-haspopup="dialog"><span class="wx-note-btn-ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20h4L19 9a2.83 2.83 0 0 0-4-4L4 16v4z"/><path d="M13.5 6.5l4 4"/></svg></span><span class="wx-note-btn-t">A note from the editor</span><span class="wx-note-btn-by">Lori Preci</span><svg class="wx-note-btn-arrow" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></button></div>
+                    <template id="wx-note-human">
+                        <p class="wx-note-kicker">A note from the editor</p>
+                        <h3 class="wx-note-title">The future of health is <em>human?</em></h3>
+                        <p class="wx-note-body">AI is no longer a future possibility in medicine. It already drafts clinical notes, flags findings on scans, and helps researchers predict how molecules will behave. The question has shifted from whether AI belongs in health care to what role it should play, and what that role means for the people on both sides of the exam table. Our writers ask what these tools can reliably do, how to tell real understanding from statistical pattern-matching, and where human judgement, about care and about fairness, should remain the final word.</p>
+                        <p class="wx-note-sign"><span class="wx-note-name">Lori Preci</span><span class="wx-note-role">Section editor &middot; Human?</span></p>
+                    </template>
+                    <article class="wx-story">
+                        <a href="/edition-winter#stories">
+                            <div class="wx-story-img"><img src="/edition-art/winter/2027/keeping-the-human-in-the-loop-800.webp?v=4" srcset="/edition-art/winter/2027/keeping-the-human-in-the-loop-800.webp?v=4 800w, /edition-art/winter/2027/keeping-the-human-in-the-loop-1600.webp?v=4 1600w" sizes="(max-width: 639px) 100vw, (max-width: 1023px) 50vw, 600px" alt="" width="800" height="450" loading="lazy" decoding="async"></div>
                             <p class="wx-story-kicker">Human?</p>
-                            <h3>The Architecture of Medical Decisions</h3>
-                            <p class="wx-story-dek">As AI moves from taking notes in the exam room to making calls of its own, bioethicists ask how medical decisions should be designed.</p>
-                            <p class="wx-story-by">By Sienna Halstead and Liam Halstead <span>&middot; Feature</span></p>
+                            <h3>Keeping the Human in the Loop<span class="wx-vh">: </span><span class="wx-story-t2">How MedStar-Georgetown&rsquo;s AI CoLab is Finding AI&rsquo;s Place in Medicine</span></h3>
+                            <p class="wx-story-dek">At the AI CoLab, Dr. Nawar Shara is aiming AI at the problems humans can&rsquo;t reach, and keeping clinicians in charge of everything else.</p>
+                            <p class="wx-story-by">By Alexis Tamm and Belinda Li <span>&middot; Feature</span></p>
                         </a>
                     </article>
                     <article class="wx-story" data-cover>
                         <a href="/edition-winter#stories">
-                            <div class="wx-story-img"><img src="/edition-art/winter/2027/what-does-a-computer-see-900.webp?v=3" srcset="/edition-art/winter/2027/what-does-a-computer-see-480.webp?v=3 480w, /edition-art/winter/2027/what-does-a-computer-see-900.webp?v=3 900w" sizes="(max-width: 1023px) 50vw, 300px" alt="" width="900" height="1125" loading="lazy" decoding="async"></div>
+                            <div class="wx-story-img"><img src="/edition-art/winter/2027/what-do-computers-see-800.webp?v=4" srcset="/edition-art/winter/2027/what-do-computers-see-800.webp?v=4 800w, /edition-art/winter/2027/what-do-computers-see-1600.webp?v=4 1600w" sizes="(max-width: 639px) 100vw, (max-width: 1023px) 50vw, 600px" alt="" width="800" height="450" loading="lazy" decoding="async"></div>
                             <p class="wx-story-kicker">Human?</p>
-                            <h3>What Does a Computer See?</h3>
-                            <p class="wx-story-dek">An interactive look at how computer vision reads a medical image, and where it can go wrong.</p>
+                            <h3>What Do Computers See?</h3>
+                            <p class="wx-story-dek">An interactive look at how computers process images, how they learn to make predictions, and where it can go wrong.</p>
                             <p class="wx-story-by">By Aidan Brown <span>&middot; Explainer</span></p>
                         </a>
                     </article>
-                    <div class="wx-part"><span class="wx-part-no">04</span><h3 class="wx-part-t">The future of health is <em>up for debate?</em></h3><span class="wx-part-n">4 stories</span></div>
                     <article class="wx-story">
                         <a href="/edition-winter#stories">
-                            <div class="wx-story-img"><img src="/edition-art/winter/2027/medicalizing-end-of-life-care-900.webp?v=3" srcset="/edition-art/winter/2027/medicalizing-end-of-life-care-480.webp?v=3 480w, /edition-art/winter/2027/medicalizing-end-of-life-care-900.webp?v=3 900w" sizes="(max-width: 1023px) 50vw, 300px" alt="" width="900" height="1125" loading="lazy" decoding="async"></div>
-                            <p class="wx-story-kicker">Up for Debate</p>
-                            <h3>Medicalizing End-of-Life Care</h3>
-                            <p class="wx-story-dek">Our fear of death shapes how we treat the dying. An argument for talking about the end sooner.</p>
-                            <p class="wx-story-by">By Sienna Halstead <span>&middot; Op-Ed</span></p>
+                            <div class="wx-story-img"><img src="/edition-art/winter/2027/the-ethics-of-intelligent-care-800.webp?v=4" srcset="/edition-art/winter/2027/the-ethics-of-intelligent-care-800.webp?v=4 800w, /edition-art/winter/2027/the-ethics-of-intelligent-care-1600.webp?v=4 1600w" sizes="(max-width: 639px) 100vw, (max-width: 1023px) 50vw, 600px" alt="" width="800" height="450" loading="lazy" decoding="async"></div>
+                            <p class="wx-story-kicker">Human?</p>
+                            <h3>The Ethics of Intelligent Care<span class="wx-vh">: </span><span class="wx-story-t2">Equity, Justice, and the Deployment of Ambient AI in Medicine</span></h3>
+                            <p class="wx-story-dek">Ambient AI started out as a scribe in the exam room. As it begins making decisions of its own, who answers for equity and justice?</p>
+                            <p class="wx-story-by">By Sienna Halstead and Liam Halstead <span>&middot; Feature</span></p>
                         </a>
                     </article>
+                    <article class="wx-story">
+                        <a href="/edition-winter#stories">
+                            <div class="wx-story-img"><img src="/edition-art/winter/2027/the-brain-may-not-be-the-only-computer-800.webp?v=4" srcset="/edition-art/winter/2027/the-brain-may-not-be-the-only-computer-800.webp?v=4 800w, /edition-art/winter/2027/the-brain-may-not-be-the-only-computer-1600.webp?v=4 1600w" sizes="(max-width: 639px) 100vw, (max-width: 1023px) 50vw, 600px" alt="" width="800" height="450" loading="lazy" decoding="async"></div>
+                            <p class="wx-story-kicker">Human?</p>
+                            <h3>The Brain May Not Be the Only Computer</h3>
+                            <p class="wx-story-dek">Brain tumors don&rsquo;t just grow&ndash;they form connections with neurons and one another. Cancer neuroscience is investigating how those networks help tumors survive, and whether disrupting them could slow the disease.</p>
+                            <p class="wx-story-by">By Aidan Schurr <span>&middot; Feature</span></p>
+                        </a>
+                    </article>
+                    <div class="wx-part"><span class="wx-part-no">04</span><h3 class="wx-part-t">The future of health is <em>up for debate?</em></h3><span class="wx-part-n">4 stories</span>
+                        <button type="button" class="wx-note-btn" data-wx-note="wx-note-debate" aria-haspopup="dialog"><span class="wx-note-btn-ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20h4L19 9a2.83 2.83 0 0 0-4-4L4 16v4z"/><path d="M13.5 6.5l4 4"/></svg></span><span class="wx-note-btn-t">A note from the editor</span><span class="wx-note-btn-by">Alexis Tamm</span><svg class="wx-note-btn-arrow" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></button></div>
+                    <template id="wx-note-debate">
+                        <p class="wx-note-kicker">A note from the editor</p>
+                        <h3 class="wx-note-title">The future of health is <em>up for debate?</em></h3>
+                        <p class="wx-note-body">Progress in health rarely comes from consensus alone. It also comes from disagreement about evidence, priorities, and trade-offs when time and resources are limited. In op-eds and Q&amp;As, our writers take positions on questions that remain open, lay out their reasoning, and invite you to test it. We hope you&rsquo;ll weigh in.</p>
+                        <p class="wx-note-sign"><span class="wx-note-name">Alexis Tamm</span><span class="wx-note-role">Section editor &middot; Up for Debate?</span></p>
+                    </template>
                     <article class="wx-story" data-cover>
                         <a href="/edition-winter#stories">
-                            <div class="wx-story-img"><img src="/edition-art/winter/2027/the-illusion-of-care-900.webp?v=3" srcset="/edition-art/winter/2027/the-illusion-of-care-480.webp?v=3 480w, /edition-art/winter/2027/the-illusion-of-care-900.webp?v=3 900w" sizes="(max-width: 1023px) 50vw, 300px" alt="" width="900" height="1125" loading="lazy" decoding="async"></div>
+                            <div class="wx-story-img"><img src="/edition-art/winter/2027/the-illusion-of-care-800.webp?v=4" srcset="/edition-art/winter/2027/the-illusion-of-care-800.webp?v=4 800w, /edition-art/winter/2027/the-illusion-of-care-1600.webp?v=4 1600w" sizes="(max-width: 639px) 100vw, (max-width: 1023px) 50vw, 600px" alt="" width="800" height="450" loading="lazy" decoding="async"></div>
                             <p class="wx-story-kicker">Up for Debate</p>
-                            <h3>The Illusion of Care</h3>
-                            <p class="wx-story-dek">Why would a patient trust a chatbot with their health? What AI&rsquo;s simulated empathy says about modern medicine.</p>
+                            <h3>The Illusion of Care<span class="wx-vh">: </span><span class="wx-story-t2">What the Simulated Empathy of Artificial Intelligence Reveals About Modern Medicine&hellip; and What Needs to Change</span></h3>
                             <p class="wx-story-by">By Jada Traynor <span>&middot; Op-Ed</span></p>
                         </a>
                     </article>
                     <article class="wx-story">
                         <a href="/edition-winter#stories">
-                            <div class="wx-story-img"><img src="/edition-art/winter/2027/the-people-well-never-meet-900.webp?v=3" srcset="/edition-art/winter/2027/the-people-well-never-meet-480.webp?v=3 480w, /edition-art/winter/2027/the-people-well-never-meet-900.webp?v=3 900w" sizes="(max-width: 1023px) 50vw, 300px" alt="" width="900" height="1125" loading="lazy" decoding="async"></div>
+                            <div class="wx-story-img"><img src="/edition-art/winter/2027/from-prediction-to-prescription-800.webp?v=4" srcset="/edition-art/winter/2027/from-prediction-to-prescription-800.webp?v=4 800w, /edition-art/winter/2027/from-prediction-to-prescription-1600.webp?v=4 1600w" sizes="(max-width: 639px) 100vw, (max-width: 1023px) 50vw, 600px" alt="" width="800" height="450" loading="lazy" decoding="async"></div>
+                            <p class="wx-story-kicker">Up for Debate</p>
+                            <h3>From Prediction to Prescription</h3>
+                            <p class="wx-story-dek">AI is getting good at finding new uses for old drugs. Funding their validation is another matter.</p>
+                            <p class="wx-story-by">By Liam Halstead <span>&middot; Op-Ed</span></p>
+                        </a>
+                    </article>
+                    <article class="wx-story">
+                        <a href="/edition-winter#stories">
+                            <div class="wx-story-img"><img src="/edition-art/winter/2027/the-people-well-never-meet-800.webp?v=4" srcset="/edition-art/winter/2027/the-people-well-never-meet-800.webp?v=4 800w, /edition-art/winter/2027/the-people-well-never-meet-1600.webp?v=4 1600w" sizes="(max-width: 639px) 100vw, (max-width: 1023px) 50vw, 600px" alt="" width="800" height="450" loading="lazy" decoding="async"></div>
                             <p class="wx-story-kicker">Up for Debate</p>
                             <h3>The People We&rsquo;ll Never Meet</h3>
-                            <p class="wx-story-dek">We will spend almost anything to rescue someone we can see, and almost nothing to save someone we can&rsquo;t.</p>
+                            <p class="wx-story-dek">We will spend almost anything to rescue someone we can see, and almost nothing to save someone we can&rsquo;t. A health system serving millions is as accountable for the lives it fails to protect as for the ones it rescues.</p>
                             <p class="wx-story-by">By Lori Preci <span>&middot; Op-Ed</span></p>
                         </a>
                     </article>
                     <article class="wx-story">
                         <a href="/edition-winter#stories">
-                            <div class="wx-story-img"><img src="/edition-art/winter/2027/the-drugs-we-already-have-900.webp?v=3" srcset="/edition-art/winter/2027/the-drugs-we-already-have-480.webp?v=3 480w, /edition-art/winter/2027/the-drugs-we-already-have-900.webp?v=3 900w" sizes="(max-width: 1023px) 50vw, 300px" alt="" width="900" height="1125" loading="lazy" decoding="async"></div>
+                            <div class="wx-story-img"><img src="/edition-art/winter/2027/overmedicalizing-end-of-life-care-800.webp?v=4" srcset="/edition-art/winter/2027/overmedicalizing-end-of-life-care-800.webp?v=4 800w, /edition-art/winter/2027/overmedicalizing-end-of-life-care-1600.webp?v=4 1600w" sizes="(max-width: 639px) 100vw, (max-width: 1023px) 50vw, 600px" alt="" width="800" height="450" loading="lazy" decoding="async"></div>
                             <p class="wx-story-kicker">Up for Debate</p>
-                            <h3>The Drugs We Already Have</h3>
-                            <p class="wx-story-dek">AI can find new uses for old drugs. The harder problem is who will pay to prove they work.</p>
-                            <p class="wx-story-by">By Liam Halstead <span>&middot; Op-Ed</span></p>
+                            <h3>Overmedicalizing End of Life Care<span class="wx-vh">: </span><span class="wx-story-t2">How Our Fear of Death Has Caused Us to Suffer More</span></h3>
+                            <p class="wx-story-by">By Sienna Halstead <span>&middot; Op-Ed</span></p>
                         </a>
                     </article>
                 </div>
@@ -348,6 +408,6 @@
     <div id="site-footer"></div>
 
     <script defer src="/js/layout.js?v=20261115-announce"></script>
-    <script defer src="/js/edition.js?v=18"></script>
+    <script defer src="/js/edition.js?v=19"></script>
 </body>
 </html>

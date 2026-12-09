@@ -470,6 +470,32 @@
     new MutationObserver(lockCards).observe(grid, { childList: true });
   }
 
+  /* ------------------------------------------------------------
+     A note from the editor: a button with data-wx-note="<id>" opens
+     the <template id="<id>"> beside it in a dialog.
+     ------------------------------------------------------------ */
+  var noteDlg = null;
+  document.querySelectorAll('[data-wx-note]').forEach(function (btn) {
+    btn.addEventListener('click', function () {
+      var tpl = document.getElementById(btn.getAttribute('data-wx-note'));
+      if (!tpl) return;
+      if (!noteDlg) {
+        noteDlg = document.createElement('dialog');
+        noteDlg.className = 'wx-note-dlg';
+        noteDlg.setAttribute('aria-labelledby', 'wx-note-title');
+        document.body.appendChild(noteDlg);
+        noteDlg.addEventListener('click', function (ev) { if (ev.target === noteDlg) noteDlg.close(); });
+      }
+      noteDlg.innerHTML = '<div class="wx-note-in"><button type="button" class="wx-note-x" aria-label="Close the note">' +
+        '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button>' +
+        tpl.innerHTML + '</div>';
+      var h = noteDlg.querySelector('.wx-note-title');
+      if (h) h.id = 'wx-note-title';
+      noteDlg.querySelector('.wx-note-x').addEventListener('click', function () { noteDlg.close(); });
+      if (noteDlg.showModal) noteDlg.showModal(); else noteDlg.setAttribute('open', '');
+    });
+  });
+
   function subscribe() {
     var open = document.getElementById('desktop-subscribe-btn') || document.getElementById('mobile-newsletter-btn');
     if (open) open.click(); else location.href = '/#newsletter-section';

@@ -387,3 +387,55 @@ body.wx #site-footer .footer {
 .wx-lock-note { margin: 16px 0 0; padding-top: 16px; border-top: 1px solid var(--wx-hair); font: 400 15.5px/1.55 var(--wx-serif); color: var(--wx-muted); }
 .wx-lock-actions { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 22px; }
 .wx-lock-actions .wx-btn { min-height: 46px; }
+
+/* ============================================================
+   A NOTE FROM THE EDITOR — a button under a section's heading
+   ([data-wx-note] → the <template> it names, js/edition.js)
+   opens a short signed note on what the section is about.
+   ============================================================ */
+.wx-note-btn {
+  display: inline-flex; align-items: center; gap: 10px; min-height: 46px; padding: 5px 16px 5px 5px; border-radius: 999px; cursor: pointer;
+  border: 1px solid rgba(59, 110, 143, .3); border-color: color-mix(in srgb, var(--wx-accent) 34%, transparent);
+  background: var(--wx-bg-2, var(--wx-bg)); background: color-mix(in srgb, var(--wx-accent) 7%, var(--wx-bg));
+  color: var(--wx-ink); font: 600 13.5px/1.2 var(--wx-sans); letter-spacing: -0.005em; text-align: left;
+  box-shadow: 0 1px 2px rgba(15, 27, 45, .06), 0 12px 26px -18px rgba(15, 27, 45, .4);
+  transition: background .25s, border-color .25s, transform .3s var(--wx-ease), box-shadow .3s var(--wx-ease);
+}
+.wx-note-btn-ic { flex: none; display: grid; place-items: center; width: 36px; height: 36px; border-radius: 50%; background: var(--wx-accent); color: var(--wx-bg); transition: transform .4s var(--wx-ease); }
+.wx-note-btn-ic svg { width: 17px; height: 17px; }
+.wx-note-btn-by { padding-left: 10px; border-left: 1px solid var(--wx-hair); font-weight: 400; color: var(--wx-muted); white-space: nowrap; }
+.wx-note-btn-arrow { flex: none; width: 16px; height: 16px; color: var(--wx-accent); transition: transform .3s var(--wx-ease); }
+.wx-note-btn:hover { background: color-mix(in srgb, var(--wx-accent) 13%, var(--wx-bg)); border-color: color-mix(in srgb, var(--wx-accent) 58%, transparent); transform: translateY(-1px);
+  box-shadow: 0 1px 2px rgba(15, 27, 45, .08), 0 16px 30px -18px rgba(15, 27, 45, .5); }
+.wx-note-btn:hover .wx-note-btn-ic { transform: rotate(-10deg); }
+.wx-note-btn:hover .wx-note-btn-arrow { transform: translateX(3px); }
+.wx-note-btn:focus-visible { outline: 2px solid var(--wx-accent); outline-offset: 3px; }
+@media (max-width: 380px) { .wx-note-btn-by { display: none; } }
+
+.wx-note-dlg {
+  position: fixed; inset: 0; margin: auto; height: fit-content;   /* the site's reset zeroes the dialog's centring margin */
+  width: min(620px, calc(100vw - 28px)); max-height: calc(100dvh - 40px); overflow: auto; padding: 0; border: 0; border-radius: 16px;
+  background: var(--wx-bg); color: var(--wx-ink-2); box-shadow: 0 50px 120px -40px rgba(0, 0, 0, .55);
+}
+.wx-note-dlg::backdrop { background: rgba(10, 14, 24, .5); -webkit-backdrop-filter: blur(4px); backdrop-filter: blur(4px); }
+.wx-note-in { position: relative; padding: clamp(30px, 5vw, 52px) clamp(24px, 5vw, 52px) clamp(28px, 4.4vw, 44px); border-top: 4px solid var(--wx-accent); }
+.wx-note-x { position: absolute; top: 10px; right: 10px; display: grid; place-items: center; width: 44px; height: 44px; padding: 0; border: 0; border-radius: 50%;
+  background: transparent; color: var(--wx-muted); cursor: pointer; transition: background .2s, color .2s; }
+.wx-note-x svg { width: 20px; height: 20px; }
+.wx-note-x:hover { background: var(--wx-hair); color: var(--wx-ink); }
+.wx-note-x:focus-visible { outline: 2px solid var(--wx-accent); outline-offset: 2px; }
+.wx-note-kicker { display: flex; align-items: center; gap: 12px; margin: 0 0 14px; font: 600 11.5px/1.2 var(--wx-sans); letter-spacing: .18em; text-transform: uppercase; color: var(--wx-accent); }
+.wx-note-kicker::before { content: ""; width: 28px; height: 1px; background: currentColor; }
+.wx-note-title { margin: 0; padding-right: 36px; font: 700 clamp(25px, 3.4vw, 34px)/1.1 var(--wx-sans); letter-spacing: -0.025em; color: var(--wx-ink); text-wrap: balance; }
+.wx-note-title em { font: italic 400 1.06em/1 var(--wx-serif); letter-spacing: -0.01em; color: var(--wx-accent); }
+.wx-note-body { margin: 22px 0 0; font: 400 clamp(17px, 1.6vw, 19px)/1.68 var(--wx-serif); color: var(--wx-ink-2); }
+.wx-note-body::first-letter { float: left; margin: .06em .12em 0 0; font: 600 3.4em/.8 var(--wx-serif); color: var(--wx-accent); }
+.wx-note-sign { display: flex; flex-direction: column; gap: 4px; margin: 26px 0 0; padding-top: 18px; border-top: 1px solid var(--wx-hair); }
+.wx-note-name { font: italic 400 23px/1.2 var(--wx-serif); color: var(--wx-ink); }
+.wx-note-role { font: 600 11px/1.4 var(--wx-sans); letter-spacing: .16em; text-transform: uppercase; color: var(--wx-muted); }
+@media (prefers-reduced-motion: no-preference) {
+  .wx-note-dlg[open] { animation: wx-note-in .38s var(--wx-ease); }
+  .wx-note-dlg[open]::backdrop { animation: wx-note-fade .3s ease; }
+}
+@keyframes wx-note-in { from { opacity: 0; transform: translateY(16px) scale(.985); } to { opacity: 1; transform: none; } }
+@keyframes wx-note-fade { from { opacity: 0; } }
