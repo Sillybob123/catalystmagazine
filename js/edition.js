@@ -21,7 +21,9 @@
 
   var hero = document.querySelector('.wx-hero');
   var heroCopy = document.querySelector('.wx-hero-copy');
-  var cover = document.querySelector('.wx-cover');
+  // the hero magazine: the tilt, lift and width go on the book that holds
+  // the cover (and the page under it), so the two move as one
+  var cover = document.querySelector('.wx-book') || document.querySelector('.wx-cover');
   var backdrop = document.querySelector('.wx-backdrop');
   var cue = document.querySelector('.wx-scroll');
 
@@ -479,6 +481,7 @@
     btn.addEventListener('click', function () {
       var tpl = document.getElementById(btn.getAttribute('data-wx-note'));
       if (!tpl) return;
+      var part = btn.closest('.wx-part');
       if (!noteDlg) {
         noteDlg = document.createElement('dialog');
         noteDlg.className = 'wx-note-dlg';
@@ -486,13 +489,25 @@
         document.body.appendChild(noteDlg);
         noteDlg.addEventListener('click', function (ev) { if (ev.target === noteDlg) noteDlg.close(); });
       }
+      // the letter takes its section's colour (the cover's panel colour)
+      var sec = part ? part.style.getPropertyValue('--sec') : '';
+      if (sec) noteDlg.style.setProperty('--sec', sec); else noteDlg.style.removeProperty('--sec');
       noteDlg.innerHTML = '<div class="wx-note-in"><button type="button" class="wx-note-x" aria-label="Close the note">' +
         '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button>' +
-        tpl.innerHTML + '</div>';
+        tpl.innerHTML +
+        (part ? '<button type="button" class="wx-note-go">Read the section<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14M6 13l6 6 6-6"/></svg></button>' : '') +
+        '</div>';
       var h = noteDlg.querySelector('.wx-note-title');
       if (h) h.id = 'wx-note-title';
       noteDlg.querySelector('.wx-note-x').addEventListener('click', function () { noteDlg.close(); });
+      var go = noteDlg.querySelector('.wx-note-go');
+      if (go) go.addEventListener('click', function () {
+        noteDlg.close();
+        var top = part.getBoundingClientRect().top + window.scrollY - 96;   // the section head, clear of the floating header
+        window.scrollTo({ top: top, behavior: REDUCED ? 'auto' : 'smooth' });
+      });
       if (noteDlg.showModal) noteDlg.showModal(); else noteDlg.setAttribute('open', '');
+      noteDlg.scrollTop = 0;
     });
   });
 

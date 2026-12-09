@@ -54,7 +54,7 @@
 
     <link rel="stylesheet" href="/css/styles.css?v=20260925-review">
     <link rel="stylesheet" href="/css/magazine.css?v=9">
-    <link rel="stylesheet" href="/css/edition.css?v=17">
+    <link rel="stylesheet" href="/css/edition.css?v=18">
     <style>
       /* Winter: a night hero over a light frost page */
       body.wx-winter {
@@ -106,8 +106,6 @@
       /* a title's second half (after its colon) sits under it, smaller */
       body.wx-winter .wx-story h3 .wx-story-t2 { display: block; margin-top: .32em; font: 500 .74em/1.32 var(--wx-sans); letter-spacing: -0.005em; color: var(--wx-ink-2); }
       .wx-vh { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
-      /* each section's "A note from the editor" sits under its heading */
-      .wx-part .wx-note-btn { grid-column: 2 / -1; justify-self: start; margin-top: 10px; }
       .wx-part {
         flex: 0 0 100%; display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: baseline; gap: 6px 18px;
         margin: clamp(10px, 2vw, 28px) 0 calc(-1 * clamp(8px, 1.4vw, 20px)); padding-top: 16px; border-top: 1px solid var(--wx-ink);
@@ -134,7 +132,6 @@
       }
       @media (max-width: 560px) {
         .wx-part { grid-template-columns: auto minmax(0, 1fr); }
-        .wx-part .wx-note-btn { grid-column: 1 / -1; }
         .wx-part-n { display: none; }
         .wx-part-t { font-size: 21px; }
       }
@@ -208,16 +205,8 @@
                          deks are the ones in the latest drafts in the shared drive (Dec 9);
                          where a draft has no dek, the dek is from the editors' covers + titles doc.
                          Art: /edition-art/winter/2027/<slug>-{800,1600}.webp, 16:9, one cover per piece.
-                         data-cover marks the three stories named on the cover. Each section's
-                         "A note from the editor" button opens the <template> after it (js/edition.js). -->
-                    <div class="wx-part"><span class="wx-part-no">01</span><h3 class="wx-part-t">The future of health is <em>decided in D.C.?</em></h3><span class="wx-part-n">4 stories</span>
-                        <button type="button" class="wx-note-btn" data-wx-note="wx-note-dc" aria-haspopup="dialog"><span class="wx-note-btn-ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20h4L19 9a2.83 2.83 0 0 0-4-4L4 16v4z"/><path d="M13.5 6.5l4 4"/></svg></span><span class="wx-note-btn-t">A note from the editor</span><span class="wx-note-btn-by">Belinda Li</span><svg class="wx-note-btn-arrow" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></button></div>
-                    <template id="wx-note-dc">
-                        <p class="wx-note-kicker">A note from the editor</p>
-                        <h3 class="wx-note-title">The future of health is <em>decided in D.C.?</em></h3>
-                        <p class="wx-note-body">Scientific evidence is only one input in how health care evolves. Funding priorities, regulatory standards, and coverage rules, many of them set in D.C., help decide which findings reach patients and which don&rsquo;t. These pieces examine how those decisions get made and how they play out across different corners of medicine, from public health to the products on pharmacy shelves.</p>
-                        <p class="wx-note-sign"><span class="wx-note-name">Belinda Li</span><span class="wx-note-role">Section editor &middot; Decided in D.C.?</span></p>
-                    </template>
+                         data-cover marks the three stories named on the cover. -->
+                    <div class="wx-part"><span class="wx-part-no">01</span><h3 class="wx-part-t">The future of health is <em>decided in D.C.?</em></h3><span class="wx-part-n">4 stories</span></div>
                     <article class="wx-story">
                         <a href="/edition-winter#stories">
                             <div class="wx-story-img"><img src="/edition-art/winter/2027/before-the-breakthrough-800.webp?v=4" srcset="/edition-art/winter/2027/before-the-breakthrough-800.webp?v=4 800w, /edition-art/winter/2027/before-the-breakthrough-1600.webp?v=4 1600w" sizes="(max-width: 639px) 100vw, (max-width: 1023px) 50vw, 600px" alt="" width="800" height="450" loading="lazy" decoding="async"></div>
@@ -254,14 +243,7 @@
                             <p class="wx-story-by">By Shraddha Pandya <span>&middot; Feature</span></p>
                         </a>
                     </article>
-                    <div class="wx-part"><span class="wx-part-no">02</span><h3 class="wx-part-t">The future of health is <em>prevention?</em></h3><span class="wx-part-n">4 stories</span>
-                        <button type="button" class="wx-note-btn" data-wx-note="wx-note-prevention" aria-haspopup="dialog"><span class="wx-note-btn-ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20h4L19 9a2.83 2.83 0 0 0-4-4L4 16v4z"/><path d="M13.5 6.5l4 4"/></svg></span><span class="wx-note-btn-t">A note from the editor</span><span class="wx-note-btn-by">Aidan Schurr</span><svg class="wx-note-btn-arrow" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></button></div>
-                    <template id="wx-note-prevention">
-                        <p class="wx-note-kicker">A note from the editor</p>
-                        <h3 class="wx-note-title">The future of health is <em>prevention?</em></h3>
-                        <p class="wx-note-body">Prevention is one of the most widely endorsed ideas in medicine, yet the health system is built mostly around treatment. Treatment usually begins once a disease is visible and focuses on the organ or symptom where the disease shows up. But the body works as a connected system, and so do the causes of disease, which often build over years through environmental and everyday exposures. This section looks at what it takes to intervene earlier, and how understanding the body as a whole could change outcomes later.</p>
-                        <p class="wx-note-sign"><span class="wx-note-name">Aidan Schurr</span><span class="wx-note-role">Section editor &middot; Prevention?</span></p>
-                    </template>
+                    <div class="wx-part"><span class="wx-part-no">02</span><h3 class="wx-part-t">The future of health is <em>prevention?</em></h3><span class="wx-part-n">4 stories</span></div>
                     <article class="wx-story" data-cover>
                         <a href="/edition-winter#stories">
                             <div class="wx-story-img"><img src="/edition-art/winter/2027/parkinsons-disease-is-it-preventable-800.webp?v=4" srcset="/edition-art/winter/2027/parkinsons-disease-is-it-preventable-800.webp?v=4 800w, /edition-art/winter/2027/parkinsons-disease-is-it-preventable-1600.webp?v=4 1600w" sizes="(max-width: 639px) 100vw, (max-width: 1023px) 50vw, 600px" alt="" width="800" height="450" loading="lazy" decoding="async"></div>
@@ -298,14 +280,7 @@
                             <p class="wx-story-by">By Ginger Taurek <span>&middot; Feature</span></p>
                         </a>
                     </article>
-                    <div class="wx-part"><span class="wx-part-no">03</span><h3 class="wx-part-t">The future of health is <em>human?</em></h3><span class="wx-part-n">4 stories</span>
-                        <button type="button" class="wx-note-btn" data-wx-note="wx-note-human" aria-haspopup="dialog"><span class="wx-note-btn-ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20h4L19 9a2.83 2.83 0 0 0-4-4L4 16v4z"/><path d="M13.5 6.5l4 4"/></svg></span><span class="wx-note-btn-t">A note from the editor</span><span class="wx-note-btn-by">Lori Preci</span><svg class="wx-note-btn-arrow" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></button></div>
-                    <template id="wx-note-human">
-                        <p class="wx-note-kicker">A note from the editor</p>
-                        <h3 class="wx-note-title">The future of health is <em>human?</em></h3>
-                        <p class="wx-note-body">AI is no longer a future possibility in medicine. It already drafts clinical notes, flags findings on scans, and helps researchers predict how molecules will behave. The question has shifted from whether AI belongs in health care to what role it should play, and what that role means for the people on both sides of the exam table. Our writers ask what these tools can reliably do, how to tell real understanding from statistical pattern-matching, and where human judgement, about care and about fairness, should remain the final word.</p>
-                        <p class="wx-note-sign"><span class="wx-note-name">Lori Preci</span><span class="wx-note-role">Section editor &middot; Human?</span></p>
-                    </template>
+                    <div class="wx-part"><span class="wx-part-no">03</span><h3 class="wx-part-t">The future of health is <em>human?</em></h3><span class="wx-part-n">4 stories</span></div>
                     <article class="wx-story">
                         <a href="/edition-winter#stories">
                             <div class="wx-story-img"><img src="/edition-art/winter/2027/keeping-the-human-in-the-loop-800.webp?v=4" srcset="/edition-art/winter/2027/keeping-the-human-in-the-loop-800.webp?v=4 800w, /edition-art/winter/2027/keeping-the-human-in-the-loop-1600.webp?v=4 1600w" sizes="(max-width: 639px) 100vw, (max-width: 1023px) 50vw, 600px" alt="" width="800" height="450" loading="lazy" decoding="async"></div>
@@ -342,14 +317,7 @@
                             <p class="wx-story-by">By Aidan Schurr <span>&middot; Feature</span></p>
                         </a>
                     </article>
-                    <div class="wx-part"><span class="wx-part-no">04</span><h3 class="wx-part-t">The future of health is <em>up for debate?</em></h3><span class="wx-part-n">4 stories</span>
-                        <button type="button" class="wx-note-btn" data-wx-note="wx-note-debate" aria-haspopup="dialog"><span class="wx-note-btn-ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20h4L19 9a2.83 2.83 0 0 0-4-4L4 16v4z"/><path d="M13.5 6.5l4 4"/></svg></span><span class="wx-note-btn-t">A note from the editor</span><span class="wx-note-btn-by">Alexis Tamm</span><svg class="wx-note-btn-arrow" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></button></div>
-                    <template id="wx-note-debate">
-                        <p class="wx-note-kicker">A note from the editor</p>
-                        <h3 class="wx-note-title">The future of health is <em>up for debate?</em></h3>
-                        <p class="wx-note-body">Progress in health rarely comes from consensus alone. It also comes from disagreement about evidence, priorities, and trade-offs when time and resources are limited. In op-eds and Q&amp;As, our writers take positions on questions that remain open, lay out their reasoning, and invite you to test it. We hope you&rsquo;ll weigh in.</p>
-                        <p class="wx-note-sign"><span class="wx-note-name">Alexis Tamm</span><span class="wx-note-role">Section editor &middot; Up for Debate?</span></p>
-                    </template>
+                    <div class="wx-part"><span class="wx-part-no">04</span><h3 class="wx-part-t">The future of health is <em>up for debate?</em></h3><span class="wx-part-n">4 stories</span></div>
                     <article class="wx-story" data-cover>
                         <a href="/edition-winter#stories">
                             <div class="wx-story-img"><img src="/edition-art/winter/2027/the-illusion-of-care-800.webp?v=4" srcset="/edition-art/winter/2027/the-illusion-of-care-800.webp?v=4 800w, /edition-art/winter/2027/the-illusion-of-care-1600.webp?v=4 1600w" sizes="(max-width: 639px) 100vw, (max-width: 1023px) 50vw, 600px" alt="" width="800" height="450" loading="lazy" decoding="async"></div>
@@ -408,6 +376,6 @@
     <div id="site-footer"></div>
 
     <script defer src="/js/layout.js?v=20261115-announce"></script>
-    <script defer src="/js/edition.js?v=19"></script>
+    <script defer src="/js/edition.js?v=20"></script>
 </body>
 </html>
