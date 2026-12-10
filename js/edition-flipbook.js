@@ -259,7 +259,7 @@
   }
 
   // set one story into pages: its opening page, then text pages
-  function setStory(sec, s, art, L, big) {
+  function setStory(sec, s, art, L, big, fit) {
     var pages = [], cur = null, ci = 0, held = [];
     var queue = art.blocks.map(function (b) { return { b: b }; });
     // the end mark sits after the last paragraph
@@ -270,6 +270,7 @@
       var n = page(opener ? 'mg-story' : 'mg-text', opener ? openerHTML(sec, s, big) : textHTML(sec, s),
         { color: sec.color, key: s.slug + ':' + pages.length });
       n.setAttribute('data-story', s.slug);
+      if (fit) n.classList.add('mg-fit' + fit);   // copyfitting: see fitStory
       n.style.width = L.pw + 'px'; n.style.height = L.ph + 'px';
       host.appendChild(n);
       var cols = n.querySelector('.mg-cols');
@@ -313,9 +314,15 @@
           continue;
         }
         if (!wide) {
-          var fn = figure(b, 'col'); c.appendChild(fn);
+          var fn = figure(b, 'col');
+          // a squarish photo in a wide column would leave white on both sides:
+          // the text wraps around it instead, as long as the line beside it stays readable
+          var cw = c.clientWidth, natural = Math.min(cw, L.ph * 0.42 * (b.iw / b.ih));
+          if (!b.chart && cw >= 340 && natural < cw * 0.72) fn.classList.add('is-wrap');
+          c.appendChild(fn);
           if (fits(c)) continue;
           c.removeChild(fn);
+          fn.classList.remove('is-wrap');
         }
         held.push(b);
         continue;
@@ -346,12 +353,45 @@
       if (last && last.classList.contains('mg-sh')) { c.removeChild(last); queue.unshift({ b: { t: 'h' }, node: last }); }
       nextCol();
     }
-    while (held.length) newPage(false);
+    // pictures still waiting when the text runs out go into the room left on
+    // this page if they fit there, and only then onto a page of their own
+    while (held.length) {
+      var placed = false;
+      for (var j = ci; j < cur.cols.length && !placed; j++) {
+        var fl = figure(held[0], 'col');
+        cur.cols[j].appendChild(fl);
+        if (fits(cur.cols[j])) { placed = true; held.shift(); } else cur.cols[j].removeChild(fl);
+      }
+      if (!placed) newPage(false);
+    }
     // tidy: drop empty columns' pages (a story that ends exactly on a page)
     var lastPage = pages[pages.length - 1];
-    if (pages.length > 1 && !lastPage.querySelector('.mg-col > *') && !lastPage.querySelector('.mg-top > *')) pages.pop();
+    if (pages.length > 1 && !lastPage.querySelector('.mg-col > *') && !lastPage.querySelector('.mg-top > *')) { finish(pages.pop()); lastPage = pages[pages.length - 1]; }
+    // a last page holding only a few lines (a lone sentence run over) is "sparse"
+    if (pages.length > 1 && !lastPage.querySelector('.mg-top > *')) {
+      var used = 0, room = 0;
+      lastPage.querySelectorAll('.mg-col').forEach(function (cc) {
+        room += cc.clientHeight;
+        var k = cc.lastElementChild;
+        if (k) used += k.getBoundingClientRect().bottom - cc.getBoundingClientRect().top;
+      });
+      pages.sparse = room > 0 && used < room * 0.34;
+    }
     pages.forEach(function (p) { if (p.parentNode === host) finish(p); });
     return pages;
+  }
+
+  // copyfitting, the way a print magazine does it: when a story's last page
+  // would hold only a few lines, set the whole story a touch tighter so they
+  // come back onto the page before; if that can't be done, a touch looser so
+  // the last page carries a proper ending
+  function fitStory(sec, s, art, L, big) {
+    var base = setStory(sec, s, art, L, big, 0);
+    if (!base.sparse) return base;
+    var n = base.length, k, t;
+    for (k = 1; k <= 3; k++) { t = setStory(sec, s, art, L, big, k); if (t.length < n) return t; }
+    for (k = 1; k <= 2; k++) { t = setStory(sec, s, art, L, big, -k); if (t.length === n && !t.sparse) return t; }
+    return base;
   }
 
   // the closing square, kept on the line of the story's last word
@@ -398,7 +438,7 @@
       sec.stories.forEach(function (s) {
         s.at = pages.length;
         var art = stories[s.slug];
-        if (art && art.blocks && art.blocks.length) setStory(sec, s, art, L, big).forEach(add);
+        if (art && art.blocks && art.blocks.length) fitStory(sec, s, art, L, big).forEach(add);
         else add(page('mg-story mg-solo', openerHTML(sec, s, big).replace('<div class="mg-cols"></div>', '<p class="mg-out">Out ' + esc(UPCOMING || 'now') + '</p>'), { color: sec.color, key: s.slug + ':0' }));
         s.end = pages.length - 1;
       });
@@ -494,15 +534,16 @@
   }
 
   /* ---------- the reader ---------- */
-  var dlg, stage, bookEl, shadow, atEl, prevBtn, nextBtn, tabsEl, drawer, scrim, loadingEl;
+  var dlg, stage, bookEl, shadow, atEl, prevBtn, nextBtn, tabsEl, drawer, scrim, loadingEl, dock, fly, foot;
+  var flyFor = null, flyT = 0, hoverT = 0, startPage = -1;
   var flip = null, current = 0, total = 0, opened = false, layout = null, resizeT = 0, ED = null, PAGES = [], MAST = 0;
 
   function sizes() {
     var W = window.innerWidth, H = window.innerHeight;
     var phone = W < 700;
-    var barH = phone ? 56 : 64, footH = phone ? 60 : 56;
+    var barH = phone ? 56 : 64, footH = phone ? 72 : 78;   // the foot holds the section dock
     var side = phone ? 10 : 118;
-    var aw = W - side * 2, ah = H - barH - footH - (phone ? 8 : 24);
+    var aw = W - side * 2, ah = H - barH - footH - (phone ? 6 : 14);
     var landscape = !phone && aw >= 2 * 300 && (aw / 2) / ah > RATIO * 0.62;
     // phones are tall: the page grows taller than print (down to 0.56) and
     // its type grows with it (--fb-k), so the words stay readable
@@ -518,6 +559,9 @@
   }
 
   var ICON_LIST = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M8 6h12M8 12h12M8 18h12M4 6h.01M4 12h.01M4 18h.01"/></svg>';
+  var ICON_GRID = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="4" width="6.5" height="6.5" rx="1.6"/><rect x="13.5" y="4" width="6.5" height="6.5" rx="1.6"/><rect x="4" y="13.5" width="6.5" height="6.5" rx="1.6"/><rect x="13.5" y="13.5" width="6.5" height="6.5" rx="1.6"/></svg>';
+  var ICON_UP = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 15l6-6 6 6"/></svg>';
+  var ICON_SHARE = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 15V3.5M7.5 8L12 3.5 16.5 8"/><path d="M8 11H6.5A1.5 1.5 0 0 0 5 12.5v6A1.5 1.5 0 0 0 6.5 20h11a1.5 1.5 0 0 0 1.5-1.5v-6a1.5 1.5 0 0 0-1.5-1.5H16"/></svg>';
   var ICON_X = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>';
 
   function buildDialog() {
@@ -529,12 +573,13 @@
         '<p class="fb-name">The Catalyst<span>' + esc(EDITION) + '</span></p>' +
         '<p class="fb-at" aria-live="polite"></p>' +
         '<div class="fb-tools">' +
-          '<button type="button" class="fb-btn fb-toc" aria-expanded="false" aria-controls="fb-drawer">' + ICON_LIST + '<span class="fb-btn-t">In this issue</span></button>' +
+          '<button type="button" class="fb-btn fb-share" aria-label="Share the magazine">' + ICON_SHARE + '<span class="fb-btn-t">Share</span></button>' +
           '<button type="button" class="fb-btn fb-x" aria-label="Close the magazine">' + ICON_X + '</button>' +
         '</div>' +
       '</div>' +
       '<div class="fb-stage"><div class="fb-shadow" aria-hidden="true"></div><div class="fb-book"></div><p class="fb-loading" hidden>Setting the pages&hellip;</p></div>' +
-      '<div class="fb-foot"><p class="fb-hint">Drag a corner to turn the page, or use the arrows</p></div>' +
+      '<div class="fb-foot"><div class="fb-fly" id="fb-fly" hidden></div><nav class="fb-dock" aria-label="Sections of the issue"></nav></div>' +
+      '<p class="fb-toast" role="status" aria-live="polite"></p>' +
       '<button type="button" class="fb-nav fb-prev" aria-label="Previous page"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></button>' +
       '<button type="button" class="fb-nav fb-next" aria-label="Next page"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg></button>' +
       '<div class="fb-scrim" hidden></div>' +
@@ -553,18 +598,25 @@
     scrim = dlg.querySelector('.fb-scrim');
     loadingEl = dlg.querySelector('.fb-loading');
     host = dlg.querySelector('.fb-measure');
+    foot = dlg.querySelector('.fb-foot');
+    dock = dlg.querySelector('.fb-dock');
+    fly = dlg.querySelector('.fb-fly');
+    wireDock();
 
     dlg.querySelector('.fb-x').addEventListener('click', close);
-    dlg.querySelector('.fb-toc').addEventListener('click', function () { toggleDrawer(); });
+    dlg.querySelector('.fb-share').addEventListener('click', share);
     dlg.querySelector('.fb-drawer-x').addEventListener('click', function () { toggleDrawer(false); });
     scrim.addEventListener('click', function () { toggleDrawer(false); });
     prevBtn.addEventListener('click', function () { go(-1); });
     nextBtn.addEventListener('click', function () { go(1); });
     dlg.addEventListener('close', onClosed);
-    dlg.addEventListener('cancel', function (ev) { if (!drawer.hidden) { ev.preventDefault(); toggleDrawer(false); } });
+    dlg.addEventListener('cancel', function (ev) {
+      if (!drawer.hidden) { ev.preventDefault(); toggleDrawer(false); }
+      else if (!fly.hidden) { ev.preventDefault(); closeFly(true); }
+    });
     dlg.addEventListener('keydown', function (ev) {
       if (!flip || !drawer.hidden) return;
-      if (ev.target && ev.target.closest && ev.target.closest('.fb-drawer')) return;
+      if (ev.target && ev.target.closest && ev.target.closest('.fb-drawer, .fb-fly')) return;
       if (ev.key === 'ArrowRight' || ev.key === 'PageDown') { ev.preventDefault(); go(1); }
       else if (ev.key === 'ArrowLeft' || ev.key === 'PageUp') { ev.preventDefault(); go(-1); }
       else if (ev.key === 'Home') { ev.preventDefault(); turnTo(0); }
@@ -572,12 +624,15 @@
     });
     // buttons on the pages (contents lines, "Subscribe", "Read the story"), the tabs and the list
     dlg.addEventListener('click', function (ev) {
+      // a click anywhere else folds the section menu away
+      if (!fly.hidden && !ev.target.closest('.fb-foot')) closeFly();
       var t = ev.target.closest('[data-go], [data-subscribe], [data-read]');
       if (!t || !dlg.contains(t)) return;
       if (t.hasAttribute('data-go')) {
         ev.preventDefault();
         var inDrawer = !!t.closest('.fb-drawer');
         if (inDrawer) toggleDrawer(false);
+        if (t.closest('.fb-fly')) closeFly(true);
         turnTo(+t.getAttribute('data-go'));
       } else if (t.hasAttribute('data-subscribe')) {
         ev.preventDefault(); close();
@@ -615,7 +670,7 @@
   }
   function toggleDrawer(on) {
     if (on == null) on = drawer.hidden;
-    var btn = dlg.querySelector('.fb-toc');
+    var btn = dock.querySelector('.fb-dk-now');
     btn.setAttribute('aria-expanded', on ? 'true' : 'false');
     if (on) {
       drawer.hidden = false; scrim.hidden = false;
@@ -625,8 +680,207 @@
     } else {
       dlg.classList.remove('is-drawer');
       setTimeout(function () { if (!dlg.classList.contains('is-drawer')) { drawer.hidden = true; scrim.hidden = true; } }, REDUCED ? 0 : 320);
-      btn.focus({ preventScroll: true });
+      if (btn && btn.offsetParent) btn.focus({ preventScroll: true });
     }
+  }
+
+  /* ---------- the section dock: always open at the foot of the reader ---------- */
+  function shortName(n) { return n.replace(/^(Decided in|Up for)\s+/i, '').replace(/^d/, 'D'); }
+  function fillDock() {
+    var last = ED[ED.length - 1];
+    function seg(a, b, color) {
+      if (b < a) return '';
+      return '<i style="left:' + (a / total * 100).toFixed(3) + '%;width:' + ((b - a + 1) / total * 100).toFixed(3) + '%' + (color ? ';--sec:' + esc(color) : '') + '"' + (color ? '' : ' class="is-x"') + '></i>';
+    }
+    var segs = seg(0, ED[0].at - 1, '') + ED.map(function (sec) { return seg(sec.at, sec.end, sec.color); }).join('') + seg(last.end + 1, total - 1, '');
+    dock.innerHTML =
+      '<div class="fb-dk-row">' +
+        '<button type="button" class="fb-dk fb-dk-all" data-fly="all" aria-expanded="false" aria-controls="fb-fly">' + ICON_GRID + '<span>Contents</span></button>' +
+        '<span class="fb-dk-sep" aria-hidden="true"></span>' +
+        ED.map(function (sec) {
+          return '<button type="button" class="fb-dk fb-dk-sec" data-fly="' + esc(sec.id) + '" data-sec="' + esc(sec.id) + '" style="--sec:' + esc(sec.color) + '" aria-expanded="false" aria-controls="fb-fly">' +
+            '<i aria-hidden="true"></i><b>' + esc(sec.no) + '</b><span class="fb-dk-full">' + esc(sec.name) + '</span><span class="fb-dk-short">' + esc(shortName(sec.name)) + '</span></button>';
+        }).join('') +
+        '<button type="button" class="fb-dk fb-dk-now" aria-expanded="false" aria-controls="fb-drawer"><i aria-hidden="true"></i><span class="fb-dk-now-t"><b></b><small></small></span>' + ICON_UP + '</button>' +
+      '</div>' +
+      '<div class="fb-dk-track" aria-hidden="true"><div class="fb-dk-base">' + segs + '</div><div class="fb-dk-read">' + segs + '</div><u></u><span class="fb-dk-tip"></span></div>';
+    flyFor = null;
+    closeFly(true);
+  }
+
+  function flyHTML(key) {
+    if (key === 'all') {
+      var front = [['Cover', 0], ['From the editors: <em>Fill in the blank.</em>', 1], ['Contents', 2], ['Masthead', MAST], ['Back cover', total - 1]];
+      return '<div class="fb-fly-all">' +
+        '<p class="fb-fly-k">In this issue &middot; ' + total + ' pages</p>' +
+        '<div class="fb-fly-cols">' + ED.map(function (sec) {
+          return '<div class="fb-fly-col" style="--sec:' + esc(sec.color) + '">' +
+            '<button type="button" class="fb-fly-ch" data-go="' + sec.at + '"><small>Section ' + esc(sec.no) + '</small><span>' + esc(sec.name) + '</span></button>' +
+            sec.stories.map(function (s) {
+              return '<button type="button" class="fb-fly-ln" data-go="' + s.at + '" data-range="' + s.at + '-' + s.end + '"><span>' + esc(s.title) + '</span><b>' + (s.at + 1) + '</b></button>';
+            }).join('') +
+          '</div>';
+        }).join('') + '</div>' +
+        '<div class="fb-fly-front">' + front.map(function (f) {
+          return '<button type="button" data-go="' + f[1] + '"><span>' + f[0] + '</span><b>' + (f[1] + 1) + '</b></button>';
+        }).join('') + '</div>' +
+      '</div>';
+    }
+    var sec = null;
+    ED.forEach(function (x) { if (x.id === key) sec = x; });
+    if (!sec) return '';
+    return '<div class="fb-fly-sec" style="--sec:' + esc(sec.color) + '">' +
+      '<div class="fb-fly-h">' +
+        '<div><p class="fb-fly-k">Section ' + esc(sec.no) + (sec.editor ? ' &middot; edited by ' + esc(sec.editor) : '') + '</p>' +
+        '<p class="fb-fly-t">The future of health is <em>' + esc(sec.em) + '</em></p></div>' +
+        '<div class="fb-fly-acts">' +
+          '<button type="button" class="fb-fly-a" data-go="' + (sec.at + 1) + '">Editor&rsquo;s note</button>' +
+          '<button type="button" class="fb-fly-a is-main" data-go="' + sec.at + '">Open the section' + ARROW + '</button>' +
+        '</div>' +
+      '</div>' +
+      '<div class="fb-fly-grid">' + sec.stories.map(function (s) {
+        return '<button type="button" class="fb-fly-st" data-go="' + s.at + '" data-range="' + s.at + '-' + s.end + '">' +
+          '<span class="fb-fly-img"><img src="' + esc(s.img) + '" alt="" decoding="async" width="320" height="180"></span>' +
+          '<strong>' + esc(s.title) + '</strong><small>' + esc(s.by) + '</small>' +
+          '<span class="fb-fly-pg">Page ' + (s.at + 1) + '<span class="fb-fly-here">Reading</span></span></button>';
+      }).join('') + '</div>' +
+    '</div>';
+  }
+  function openFly(key) {
+    clearTimeout(flyT); clearTimeout(hoverT);
+    if (flyFor !== key || !fly.firstChild) { fly.innerHTML = flyHTML(key); flyFor = key; markHere(fly); }
+    fly.setAttribute('data-for', key);
+    fly.setAttribute('aria-label', key === 'all' ? 'In this issue' : 'Stories in this section');
+    if (fly.hidden) { fly.hidden = false; void fly.offsetWidth; }
+    dlg.classList.add('is-fly');
+    dock.querySelectorAll('[data-fly]').forEach(function (b) {
+      var on = b.getAttribute('data-fly') === key;
+      b.classList.toggle('is-open', on);
+      b.setAttribute('aria-expanded', on ? 'true' : 'false');
+    });
+  }
+  function closeFly(now) {
+    clearTimeout(flyT); clearTimeout(hoverT);
+    if (!fly || fly.hidden) return;
+    dlg.classList.remove('is-fly');
+    dock.querySelectorAll('[data-fly]').forEach(function (b) { b.classList.remove('is-open'); b.setAttribute('aria-expanded', 'false'); });
+    var hide = function () { if (!dlg.classList.contains('is-fly')) fly.hidden = true; };
+    if (now || REDUCED) hide(); else flyT = setTimeout(hide, 240);
+  }
+  function wireDock() {
+    var mouse = function (ev) { return ev.pointerType === 'mouse'; };
+    dock.addEventListener('click', function (ev) {
+      var b = ev.target.closest('[data-fly]');
+      if (b) {
+        var key = b.getAttribute('data-fly');
+        var isOpen = !fly.hidden && dlg.classList.contains('is-fly') && flyFor === key;
+        // the first press shows the section's stories, the next opens the section
+        if (isOpen && key !== 'all') {
+          var sec = null; ED.forEach(function (x) { if (x.id === key) sec = x; });
+          closeFly(true);
+          if (sec) turnTo(sec.at);
+        } else if (isOpen) closeFly();
+        else openFly(key);
+        return;
+      }
+      if (ev.target.closest('.fb-dk-now')) { closeFly(true); toggleDrawer(); }
+    });
+    // pointing at a section opens its stories, the way a site menu does
+    dock.addEventListener('pointerover', function (ev) {
+      if (!mouse(ev)) return;
+      var b = ev.target.closest('[data-fly]');
+      if (!b) return;
+      clearTimeout(hoverT);
+      var key = b.getAttribute('data-fly');
+      hoverT = setTimeout(function () { openFly(key); }, fly.hidden ? 140 : 40);
+    });
+    dock.addEventListener('pointerout', function (ev) {
+      if (!mouse(ev)) return;
+      var b = ev.target.closest('[data-fly]');
+      if (b && !(ev.relatedTarget && b.contains(ev.relatedTarget))) clearTimeout(hoverT);
+    });
+    foot.addEventListener('pointerenter', function (ev) { if (mouse(ev)) clearTimeout(flyT); });
+    foot.addEventListener('pointerleave', function (ev) {
+      if (!mouse(ev)) return;
+      clearTimeout(hoverT);
+      if (!fly.hidden) { clearTimeout(flyT); flyT = setTimeout(function () { closeFly(); }, 320); }
+    });
+    // the progress line: point to see where you would land, click to go there
+    dock.addEventListener('pointermove', function (ev) {
+      var tr = ev.target.closest('.fb-dk-track');
+      if (!tr || !total) return;
+      var r = tr.getBoundingClientRect(), x = Math.max(0, Math.min(r.width - 1, ev.clientX - r.left));
+      var n = Math.floor(x / r.width * total), tip = tr.querySelector('.fb-dk-tip');
+      tip.textContent = 'Page ' + (n + 1) + ' \u00b7 ' + whereIs(n);
+      tip.style.left = (x / r.width * 100) + '%';
+      tr.classList.add('is-tip');
+    });
+    dock.addEventListener('pointerleave', function () { var tr = dock.querySelector('.fb-dk-track'); if (tr) tr.classList.remove('is-tip'); });
+    dock.addEventListener('pointerdown', function (ev) {
+      var tr = ev.target.closest('.fb-dk-track');
+      if (!tr || !total) return;
+      var r = tr.getBoundingClientRect();
+      closeFly(true);
+      turnTo(Math.floor(Math.max(0, Math.min(r.width - 1, ev.clientX - r.left)) / r.width * total));
+    });
+  }
+  function whereIs(n) {
+    if (n === 0) return 'Cover';
+    if (n >= total - 1) return 'Back cover';
+    if (n === 1) return 'From the editors';
+    if (n === 2) return 'Contents';
+    var label = 'Masthead';
+    ED.forEach(function (sec) {
+      if (n === sec.at) label = sec.name;
+      else if (n === sec.at + 1) label = 'A note from ' + sec.editor;
+      sec.stories.forEach(function (s) { if (n >= s.at && n <= s.end) label = s.title; });
+      if (n >= sec.at && n <= sec.end && label === 'Masthead') label = sec.name;
+    });
+    return label;
+  }
+  // marks the story (or page) the reader is on, in a list
+  function markHere(root) {
+    if (!root || !flip) return;
+    var land = isLandscape();
+    var lo = current, hi = current;
+    if (land && current > 0 && current < total - 1) { lo = current % 2 === 1 ? current : current - 1; hi = lo + 1; }
+    root.querySelectorAll('.is-here').forEach(function (n) { n.classList.remove('is-here'); n.removeAttribute('aria-current'); });
+    var mark = null;
+    root.querySelectorAll('[data-range]').forEach(function (n) {
+      var r = n.getAttribute('data-range').split('-');
+      if (hi >= +r[0] && lo <= +r[1]) mark = mark || n;
+    });
+    if (!mark) root.querySelectorAll('[data-go]').forEach(function (n) { var g = +n.getAttribute('data-go'); if (g === lo || g === hi) mark = mark || n; });
+    if (mark) { mark.classList.add('is-here'); mark.setAttribute('aria-current', 'page'); }
+  }
+
+  /* ---------- sharing: a link that opens the magazine, at this page ---------- */
+  var SHARE_BASE = 'https://www.catalyst-magazine.com/magazine';
+  function shareURL() {
+    var land = isLandscape(), n = current;
+    if (land && current > 0 && current < total - 1) n = current % 2 === 1 ? current : current - 1;
+    return SHARE_BASE + (n > 0 ? '?p=' + (n + 1) : '');
+  }
+  var toastT = 0;
+  function toast(msg) {
+    var t = dlg.querySelector('.fb-toast');
+    t.textContent = msg;
+    t.classList.add('is-on');
+    clearTimeout(toastT);
+    toastT = setTimeout(function () { t.classList.remove('is-on'); }, 2600);
+  }
+  function share() {
+    var url = shareURL();
+    var data = { title: 'The Catalyst \u00b7 ' + EDITION, text: 'Flip through the ' + EDITION + ' edition of The Catalyst', url: url };
+    var copy = function () {
+      var done = function () { toast(current > 0 ? 'Link copied. It opens the magazine at this page.' : 'Link copied. It opens the magazine.'); };
+      if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(url).then(done, function () { window.prompt('Copy this link:', url); });
+      else window.prompt('Copy this link:', url);
+    };
+    // phones and Safari have a share sheet; elsewhere the link is copied
+    if (navigator.share && (layout && layout.phone || /Mac|iPhone|iPad/.test(navigator.platform) && navigator.maxTouchPoints > 0)) {
+      navigator.share(data).catch(function (e) { if (e && e.name !== 'AbortError') copy(); });
+    } else copy();
   }
 
   /* the section tabs on the book's edge */
@@ -719,10 +973,12 @@
     gate(flip);
     flip.loadFromHTML(PAGES);
     flip.on('flip', function (e) { current = e.data; dlg.classList.add('is-used'); update(); });
+    flip.on('changeState', function (e) { if (e.data === 'user_fold') closeFly(); });
     flip.on('changeState', function (e) { if (e.data === 'user_fold' || e.data === 'flipping') dlg.classList.add('is-used'); });
     current = flip.getCurrentPageIndex();
     buildTabs();
     fillDrawer();
+    fillDock();
     update();
   }
 
@@ -758,15 +1014,26 @@
         if (on) t.setAttribute('aria-current', 'true'); else t.removeAttribute('aria-current');
       });
     }
-    if (drawer) {
-      drawer.querySelectorAll('.is-here').forEach(function (n) { n.classList.remove('is-here'); n.removeAttribute('aria-current'); });
-      var mark = null;
-      drawer.querySelectorAll('[data-range]').forEach(function (n) {
-        var r = n.getAttribute('data-range').split('-');
-        if (hi >= +r[0] && lo <= +r[1]) mark = mark || n;
+    if (drawer) markHere(drawer);
+    if (fly && !fly.hidden) markHere(fly);
+    if (dock && dock.firstChild) {
+      dock.querySelectorAll('.fb-dk-sec').forEach(function (b) {
+        var on = secNow && b.getAttribute('data-sec') === secNow.id;
+        b.classList.toggle('is-on', !!on);
+        if (on) {
+          b.setAttribute('aria-current', 'true');
+          b.style.setProperty('--p', Math.min(1, (hi - secNow.at + 1) / (secNow.end - secNow.at + 1)).toFixed(3));
+        } else b.removeAttribute('aria-current');
       });
-      if (!mark) drawer.querySelectorAll('[data-go]').forEach(function (n) { var g = +n.getAttribute('data-go'); if (g === lo || g === hi) mark = mark || n; });
-      if (mark) { mark.classList.add('is-here'); mark.setAttribute('aria-current', 'page'); }
+      var pos = total > 1 ? (front ? 0 : back ? 100 : (lo + hi + 1) / 2 / total * 100) : 0;
+      dock.style.setProperty('--pos', pos.toFixed(2) + '%');
+      // phones: one pill that names where you are
+      var now = dock.querySelector('.fb-dk-now');
+      var story = null;
+      if (secNow) secNow.stories.forEach(function (s) { if (hi >= s.at && lo <= s.end) story = story || s; });
+      now.style.setProperty('--sec', secNow ? secNow.color : '#c9a14a');
+      now.querySelector('b').textContent = secNow ? secNow.no + ' \u00b7 ' + secNow.name : 'The Catalyst';
+      now.querySelector('small').textContent = story ? story.title : (secNow ? (lo <= secNow.at + 1 ? (lo === secNow.at ? 'Section opener' : 'A note from ' + secNow.editor) : '') : whereIs(lo));
     }
   }
 
@@ -826,7 +1093,9 @@
       setBusy(true);
       return Promise.all([loadData(), loadFonts()]).then(function (r) {
         DATA_JSON = r[0];
-        return remount(flip ? here() : '', flip ? current : 0);
+        var at = flip ? current : (startPage > 0 ? startPage : 0);
+        startPage = -1;
+        return remount(flip ? here() : '', at);
       }).then(function () {
         // the first time, the cover swings open by itself
         if (first && current === 0 && !REDUCED) setTimeout(function () { if (flip && current === 0 && dlg.open) go(1); }, 750);
@@ -839,7 +1108,7 @@
       if (s) s.scrollIntoView({ behavior: REDUCED ? 'auto' : 'smooth' });
     });
   }
-  function close() { if (dlg && dlg.open) { dlg.classList.remove('is-drawer'); drawer.hidden = true; scrim.hidden = true; dlg.close(); } }
+  function close() { if (dlg && dlg.open) { dlg.classList.remove('is-drawer'); drawer.hidden = true; scrim.hidden = true; closeFly(true); dlg.close(); } }
   function onClosed() {
     document.documentElement.classList.remove('fb-open');
     if (lastFocus && lastFocus.focus) lastFocus.focus({ preventScroll: true });
@@ -856,7 +1125,10 @@
   });
 
   // ?flipbook (or #magazine) opens it straight away: handy for sharing
-  if (/[?&]flipbook\b/.test(location.search) || location.hash === '#magazine') {
+  // /magazine (the share link, see functions/magazine.js), ?p=N opens at page N
+  var pm = location.search.match(/[?&]p=(\d+)/);
+  if (pm) startPage = Math.max(0, +pm[1] - 1);
+  if (/[?&]flipbook\b/.test(location.search) || location.hash === '#magazine' || /^\/magazine\/?$/.test(location.pathname) || pm) {
     window.addEventListener('load', function () { setTimeout(open, 300); });
   }
 })();
