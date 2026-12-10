@@ -476,7 +476,24 @@
      A note from the editor: a button with data-wx-note="<id>" opens
      the <template id="<id>"> beside it in a dialog.
      ------------------------------------------------------------ */
-  var noteDlg = null;
+  var noteDlg = null, pmN = 0;
+  // a Washington postmark for the editor's stamp: the edition's date in the
+  // ring, wavy cancellation lines struck across the stamp
+  // a round Washington date stamp on the corner of the editor's stamp
+  function postmark() {
+    var id = 'wx-pm-' + (++pmN);
+    return '<svg class="wx-post" viewBox="0 0 100 100" aria-hidden="true" focusable="false">' +
+      '<defs><path id="' + id + '" d="M50 85.5A35.5 35.5 0 1 1 50.01 85.5"/></defs>' +
+      '<g fill="none" stroke="currentColor"><circle cx="50" cy="50" r="42" stroke-width="2.4"/><circle cx="50" cy="50" r="29" stroke-width="1.1"/></g>' +
+      '<g fill="currentColor" font-family="Poppins, sans-serif" font-weight="600" text-anchor="middle">' +
+        '<text font-size="7.4" letter-spacing="1.4"><textPath href="#' + id + '" startOffset="50%">WASHINGTON, D.C. &#183; THE CATALYST</textPath></text>' +
+        '<text x="50" y="42" font-size="7.4" letter-spacing="2">DEC</text>' +
+        '<text x="50" y="59" font-size="19" font-weight="700" letter-spacing="-.5">15</text>' +
+        '<text x="50" y="69" font-size="7" letter-spacing="1.6">2026</text>' +
+      '</g></svg>';
+  }
+  document.querySelectorAll('.wx-note-btn-stamp').forEach(function (st) { st.insertAdjacentHTML('afterend', postmark()); });
+
   document.querySelectorAll('[data-wx-note]').forEach(function (btn) {
     btn.addEventListener('click', function () {
       var tpl = document.getElementById(btn.getAttribute('data-wx-note'));
@@ -492,13 +509,26 @@
       // the letter takes its section's colour (the cover's panel colour)
       var sec = part ? part.style.getPropertyValue('--sec') : '';
       if (sec) noteDlg.style.setProperty('--sec', sec); else noteDlg.style.removeProperty('--sec');
+      var no = part ? (part.querySelector('.wx-part-no') || {}).textContent : '';
       noteDlg.innerHTML = '<div class="wx-note-in"><button type="button" class="wx-note-x" aria-label="Close the note">' +
         '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button>' +
+        '<div class="wx-note-lh" aria-hidden="true"><span class="wx-note-lh-name"><img src="/NewLogoShape-128.webp" alt="" width="22" height="22">The Catalyst</span>' +
+        '<span class="wx-note-lh-meta">Winter 2027' + (no ? ' &middot; Section ' + no : '') + ' &middot; Washington, D.C.</span></div>' +
         tpl.innerHTML +
         (part ? '<button type="button" class="wx-note-go">Read the section<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14M6 13l6 6 6-6"/></svg></button>' : '') +
         '</div>';
       var h = noteDlg.querySelector('.wx-note-title');
       if (h) h.id = 'wx-note-title';
+      // the editor's portrait becomes the letter's stamp
+      var face = noteDlg.querySelector('.wx-note-face');
+      if (face) {
+        var stamp = document.createElement('span');
+        stamp.className = 'wx-note-stamp';
+        stamp.setAttribute('aria-hidden', 'true');
+        face.parentNode.insertBefore(stamp, face);
+        stamp.appendChild(document.createElement('span')).appendChild(face);
+        stamp.insertAdjacentHTML('afterend', postmark());
+      }
       noteDlg.querySelector('.wx-note-x').addEventListener('click', function () { noteDlg.close(); });
       var go = noteDlg.querySelector('.wx-note-go');
       if (go) go.addEventListener('click', function () {

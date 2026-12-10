@@ -64,3 +64,11 @@
 /edition-art/hero-announcements.json
   ! Cache-Control
   Cache-Control: public, max-age=300, must-revalidate
+
+# The Winter 2027 flip-through magazine's full text (js/edition-flipbook.js on
+# /edition-winter-mockup): drafts for the team's review, re-pulled as they change,
+# and kept out of search.
+/edition-art/winter/2027/magazine.json
+  ! Cache-Control
+  Cache-Control: public, max-age=300, must-revalidate
+  X-Robots-Tag: noindex
