@@ -501,10 +501,11 @@
       var face = t.querySelector('.wx-note-face'), title = t.querySelector('.wx-note-title'), name = t.querySelector('.wx-note-name');
       var head = t.querySelector('.wx-note-head');
       if (head) head.parentNode.removeChild(head);
+      // the close button belongs to the dialog, so it stays in its top corner however the letter is laid out
       noteDlg.innerHTML =
+        '<button type="button" class="wx-note-x" aria-label="Close the note">' + ICON_X + '</button>' +
         '<header class="wx-lt-hero">' +
           '<span class="wx-lt-snow" aria-hidden="true"></span>' +
-          '<button type="button" class="wx-note-x" aria-label="Close the note">' + ICON_X + '</button>' +
           '<div class="wx-lt-hero-t">' +
             '<p class="wx-lt-k">' + (no ? 'Section ' + no + ' &middot; ' : '') + 'A note from the editor</p>' +
             '<h3 class="wx-lt-title" id="wx-note-title">' + (title ? title.innerHTML : '') + '</h3>' +

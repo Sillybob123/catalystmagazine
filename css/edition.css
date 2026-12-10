@@ -426,11 +426,13 @@ body.wx #site-footer .footer {
 @media (prefers-reduced-motion: reduce) { .wx-note-btn, .wx-note-btn * { transition: none !important; } .wx-note-btn:hover { transform: none; } }
 
 /* the letter: a header in the section's colour with its cover art and a
-   little snow, then the note on warm white, signed by hand */
+   little snow, then the note on warm white, signed by hand. From 900px wide
+   it opens like a spread instead: the coloured page on the left, the letter
+   on the right, set small enough to read without scrolling. */
 .wx-note-dlg {
   --sec: var(--wx-accent);
   position: fixed; inset: 0; margin: auto; height: fit-content;   /* the site's reset zeroes the dialog's centring margin */
-  width: min(700px, calc(100vw - 24px)); max-height: calc(100dvh - 32px); overflow: auto; overscroll-behavior: contain; padding: 0; border: 0; border-radius: 24px;
+  width: min(760px, calc(100vw - 24px)); max-height: calc(100dvh - 32px); overflow: auto; overscroll-behavior: contain; padding: 0; border: 0; border-radius: 24px;
   background: #fcfbf8; color: #2c3646;
   box-shadow: 0 1px 1px rgba(0,0,0,.06), 0 60px 120px -40px rgba(0, 0, 0, .65);
 }
@@ -478,7 +480,32 @@ body.wx #site-footer .footer {
   background: var(--sec); color: #fbf5ea; font: 600 14px/1 var(--wx-sans); transition: filter .25s, gap .3s var(--wx-ease); }
 .wx-note-go svg { width: 16px; height: 16px; }
 .wx-note-go:hover { filter: brightness(1.12); gap: 11px; }
+.wx-note-dlg .wx-note-hi { font-size: 19px; }
+.wx-note-dlg .wx-note-body { max-width: none; font-size: 16.5px; line-height: 1.62; }
+.wx-note-dlg .wx-note-body p { margin-bottom: .8em; }
+@media (min-width: 900px) {
+  .wx-note-dlg { width: min(1080px, calc(100vw - 64px)); max-height: calc(100dvh - 40px); }
+  .wx-note-dlg[open] { display: grid; grid-template-columns: minmax(0, 37fr) minmax(0, 63fr); }
+  .wx-note-dlg .wx-lt-hero { z-index: 1; display: flex; flex-direction: column; justify-content: space-between; gap: 36px; padding: 46px 40px 40px 46px; }
+  .wx-note-dlg .wx-lt-k { letter-spacing: .17em; }
+  .wx-note-dlg .wx-lt-title { font-size: clamp(30px, 2.6vw, 37px); }
+  .wx-note-dlg .wx-lt-art { align-self: flex-end; width: clamp(170px, 15.5vw, 222px); margin: 0 -62px 0 0; }
+  .wx-note-dlg .wx-lt-body { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-content: start; align-items: end; column-gap: 24px;
+    padding: 50px 56px 42px 66px; }
+  .wx-note-dlg .wx-lt-body > * { grid-column: 1 / -1; }
+  .wx-note-dlg .wx-lt-body > .wx-note-sign { grid-column: 1; }
+  .wx-note-dlg .wx-lt-body > .wx-note-go { grid-column: 2; margin: 0 0 4px; }
+  .wx-note-dlg .wx-note-hi { font-size: 18px; }
+  .wx-note-dlg .wx-note-body { margin-top: 8px; font-size: 16px; line-height: 1.6; }
+  .wx-note-dlg .wx-note-sign { margin-top: 18px; }
+  .wx-note-dlg .wx-note-script { font-size: 54px; }
+  .wx-note-x { color: #0f1b2d; background: rgba(15, 27, 45, .06); }
+  .wx-note-x:hover { background: rgba(15, 27, 45, .12); }
+  .wx-note-x:focus-visible { outline-color: var(--sec); }
+}
 @media (max-width: 560px) {
+  .wx-note-dlg .wx-note-body { font-size: 16px; line-height: 1.6; }
+  .wx-note-dlg .wx-note-hi { font-size: 18.5px; }
   .wx-lt-hero { grid-template-columns: minmax(0, 1fr); padding-top: 64px; }
   .wx-lt-art { position: absolute; right: 18px; bottom: -34px; width: 96px; margin: 0; padding: 4px; }
   .wx-lt-hero-t { padding-right: 0; }
