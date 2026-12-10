@@ -71,35 +71,73 @@
     var all = Promise.all(FONTS.map(function (f) { return document.fonts.load(f).catch(function () {}); }));
     return Promise.race([all, new Promise(function (r) { setTimeout(r, 2500); })]);
   }
-  function warm() { if (!sheetMode()) loadLib().catch(function () {}); loadData(); }
+  function warm() { if (!phoneMode()) loadLib().catch(function () {}); loadData(); }
 
-  // on arrival the cover peeks open and a bubble says "Open me", until the
-  // reader touches the magazine
-  (function nudge() {
+  // on arrival the magazine lies open at a story. It closes itself sheet by
+  // sheet, the cover coming down last as the magazine settles into place, and
+  // then the cover lifts a little, now and then, to say it opens
+  (function intro() {
     if (!book) return;
-    var bubble = book.querySelector('.wx-book-bubble');
-    var n = 0, timer = 0, done = false;
-    function stop() {
-      if (done) return;
-      done = true; clearTimeout(timer);
-      book.classList.remove('is-nudge');
-      if (bubble) bubble.classList.add('is-gone');
+    var sheets = [2, 1, 0].map(function (n) {
+      return {
+        f: n ? book.querySelector('.wx-leaf-f[data-sheet="' + n + '"]') : book.querySelector('.wx-cover'),
+        b: book.querySelector(n ? '.wx-leaf-b[data-sheet="' + n + '"]' : '.wx-cover-b')
+      };
+    }).filter(function (s) { return s.f && s.b; });
+    var P = 'perspective(2400px) rotateY(', BACK = 'deg) translateX(50%) rotateY(180deg) translateX(-50%)';
+    var raf = 0, peeks = 0, timer = 0, stopped = false;
+    function set(s, a, z) {
+      var sh = Math.abs(Math.sin(a * Math.PI / 180)).toFixed(3);
+      s.f.style.transform = P + a.toFixed(2) + 'deg)';
+      s.b.style.transform = P + a.toFixed(2) + BACK;
+      [s.f, s.b].forEach(function (n) { n.style.setProperty('--sh', sh); n.style.zIndex = z; });
     }
+    function rest() {
+      sheets.forEach(function (s) { [s.f, s.b].forEach(function (n) { n.style.transform = ''; n.style.zIndex = ''; n.style.removeProperty('--sh'); }); });
+      book.classList.remove('is-pose', 'is-turning');
+    }
+    // the cover lifts and settles, up to three times, until someone reaches for it
+    function stop() { stopped = true; clearTimeout(timer); book.classList.remove('is-nudge'); }
     function peek() {
-      if (done) return;
+      if (stopped) return;
       book.classList.remove('is-nudge');
       void book.offsetWidth;                     // restart the animation
       book.classList.add('is-nudge');
-      if (++n < 3) timer = setTimeout(peek, 6500);
+      if (++peeks < 3) timer = setTimeout(peek, 7000);
     }
     book.addEventListener('pointerenter', stop);
+    book.addEventListener('pointerdown', stop);
     book.addEventListener('focusin', stop);
     hits.forEach(function (b) { b.addEventListener('click', stop); });
-    timer = setTimeout(function () {
-      if (done) return;
-      if (bubble) bubble.classList.add('is-on');
-      if (!REDUCED) peek();
-    }, 1900);
+    if (REDUCED || sheets.length < 3) { rest(); return; }
+
+    var ease = function (x) { return x < 0.5 ? 4 * x * x * x : 1 - Math.pow(-2 * x + 2, 3) / 2; };
+    // when each sheet comes over (ms), how long it takes, and where it rests in the closed stack
+    var plan = [{ s: sheets[0], at: 900, dur: 1050, z: 11 }, { s: sheets[1], at: 1500, dur: 1050, z: 12 }, { s: sheets[2], at: 2150, dur: 1200, z: 13, cover: true }];
+    book.classList.add('is-turning');
+    plan.forEach(function (p, i) { set(p.s, -180, 13 - i); });
+    function run() {
+      var t0 = 0;
+      raf = requestAnimationFrame(function tick(now) {
+        if (!t0) t0 = now;
+        var t = now - t0, busy = false;
+        plan.forEach(function (p) {
+          var k = (t - p.at) / p.dur;
+          if (k <= 0) { busy = true; return; }
+          // the magazine moves into its place as the cover comes down
+          if (p.cover && !p.started && k > 0.3) { p.started = true; book.classList.remove('is-pose'); }
+          if (k >= 1) { if (!p.landed) { p.landed = true; set(p.s, 0, p.z); } return; }
+          busy = true;
+          set(p.s, -180 + 180 * ease(k), 20);
+        });
+        if (busy) { raf = requestAnimationFrame(tick); return; }
+        rest();
+        timer = setTimeout(peek, 1100);
+      });
+    }
+    // start once the pictures are in, so the first thing seen is a whole spread
+    if (document.readyState === 'complete') setTimeout(run, 200);
+    else window.addEventListener('load', function () { setTimeout(run, 200); }, { once: true });
   })();
   // warm up as soon as someone shows interest in the magazine
   hits.forEach(function (b) {
@@ -417,7 +455,7 @@
     // spreads open on a left page (odd index in a book that starts with a lone cover)
     // the page that fills the gap: a quote from the story just ended, else the house page
     var toLeft = function (sec, s) {
-      if (pages.length % 2 !== 0) return;
+      if (L.phone || pages.length % 2 !== 0) return;
       var pull = s && stories[s.slug] && stories[s.slug].pull;
       add(pull ? pullPage(sec, s, pull) : filler());
     };
@@ -495,7 +533,32 @@
 
     // page numbers
     pages.forEach(function (p, i) { var f = p.querySelector('[data-folio]'); if (f) f.textContent = i + 1; });
+    if (L.phone) fitFixed(pages, L);
     return { pages: pages, mastAt: pages.indexOf(mast) };
+  }
+  // phone type is large: a page that is not set as running text (the letter,
+  // a note, the contents, the masthead) is brought down a step at a time
+  // until it fits its page
+  function fitFixed(pages, L) {
+    pages.forEach(function (p) {
+      if (/\bmg-(story|text|cover|back)\b/.test(p.className)) return;
+      var pad = p.querySelector('.mg-pad');
+      if (!pad) return;
+      p.style.width = L.pw + 'px'; p.style.height = L.ph + 'px';
+      host.appendChild(p);
+      // the lowest thing set on the page must sit above the pad's bottom margin
+      var k = L.k, over = function () {
+        var lim = pad.getBoundingClientRect().bottom - parseFloat(getComputedStyle(pad).paddingBottom) + 1, low = 0;
+        pad.querySelectorAll('*').forEach(function (n) {
+          if (getComputedStyle(n).position === 'absolute') return;   // pinned furniture, not text
+          var r = n.getBoundingClientRect(); if (r.height && r.bottom > low) low = r.bottom;
+        });
+        return low > lim;
+      };
+      while (k > 0.8 && over()) { k -= 0.04; p.style.setProperty('--k', k.toFixed(2)); }
+      host.removeChild(p);
+      p.style.width = ''; p.style.height = '';
+    });
   }
 
   function writerNames(ed) {
@@ -545,7 +608,17 @@
 
   function sizes() {
     var W = window.innerWidth, H = window.innerHeight;
-    var phone = W < 700;
+    if (phoneMode()) {
+      // phones: the page is the screen (the controls float over it and step
+      // aside while you read), set in type made for a phone
+      // held sideways, a phone shows "turn it upright" (css) over a page set for upright
+      var side = W > H && H < 520;
+      if (side) { W = Math.min(430, Math.round(H * 0.6) + 200); H = Math.round(W / 0.56); }
+      var ppw = Math.min(W, 620), pk = Math.max(1.2, Math.min(1.6, 15 / (ppw * 0.027)));
+      var pfs = Math.round(Math.max(15.2, Math.min(17, ppw * 0.0418)) * 10) / 10;
+      return { pw: ppw, ph: H, landscape: false, phone: true, sideways: side, k: Math.round(pk * 100) / 100, cols: 1, fs: pfs, line: pfs * 1.55 };
+    }
+    var phone = false;
     var barH = phone ? 56 : 64, footH = phone ? 72 : 78;   // the foot holds the section dock
     var side = phone ? 10 : 118;
     var aw = W - side * 2, ah = H - barH - footH - (phone ? 6 : 14);
@@ -583,6 +656,8 @@
         '</div>' +
       '</div>' +
       '<div class="fb-stage"><div class="fb-shadow" aria-hidden="true"></div><div class="fb-book"></div><p class="fb-loading" hidden>Setting the pages&hellip;</p></div>' +
+      '<p class="fb-turn" role="status"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="7" y="2.5" width="10" height="19" rx="2.2"/><path d="M11 18.5h2"/></svg>Turn your phone upright to read the magazine</p>' +
+      '<p class="fb-how" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M19 12H5M11 6l-6 6 6 6"/></svg>Swipe to turn the page</p>' +
       '<div class="fb-foot"><div class="fb-fly" id="fb-fly" hidden></div><nav class="fb-dock" aria-label="Sections of the issue"></nav></div>' +
       '<p class="fb-toast" role="status" aria-live="polite"></p>' +
       '<button type="button" class="fb-nav fb-prev" aria-label="Previous page"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></button>' +
@@ -620,7 +695,7 @@
       else if (!fly.hidden) { ev.preventDefault(); closeFly(true); }
     });
     dlg.addEventListener('keydown', function (ev) {
-      if ((!flip && !MS) || !drawer.hidden) return;
+      if (!flip || !drawer.hidden) return;
       if (ev.target && ev.target.closest && ev.target.closest('.fb-drawer, .fb-fly')) return;
       if (ev.key === 'ArrowRight' || ev.key === 'PageDown') { ev.preventDefault(); go(1); }
       else if (ev.key === 'ArrowLeft' || ev.key === 'PageUp') { ev.preventDefault(); go(-1); }
@@ -662,11 +737,11 @@
     ED.forEach(function (sec) {
       big += '<div class="fb-dr-sec" style="--sec:' + esc(sec.color) + '">' +
         '<button type="button" class="fb-dr-sh" data-go="' + sec.at + '"><i></i><span><small>Section ' + esc(sec.no) + '</small>The future of health is <em>' + esc(sec.em) + '</em></span><b>' + (sec.at + 1) + '</b></button>' +
-        '<button type="button" class="fb-dr-x is-note" data-go="' + (MS ? sec.at : sec.at + 1) + '"><span>A note from ' + esc(sec.editor) + '</span><b>' + (MS ? sec.at + 1 : sec.at + 2) + '</b></button>' +
+        '<button type="button" class="fb-dr-x is-note" data-go="' + (sec.at + 1) + '"><span>A note from ' + esc(sec.editor) + '</span><b>' + (sec.at + 2) + '</b></button>' +
         sec.stories.map(function (s) {
           return '<button type="button" class="fb-dr-st" data-go="' + s.at + '" data-range="' + s.at + '-' + s.end + '">' +
             '<img src="' + esc(s.img) + '" alt="" loading="lazy" decoding="async" width="96" height="54">' +
-            '<span><strong>' + esc(s.title) + '</strong><small>' + esc(s.by) + (MS ? (s.mins ? ' &middot; ' + s.mins + ' min read' : '') : (s.end > s.at ? ' &middot; ' + (s.end - s.at + 1) + ' pages' : '')) + '</small></span><b>' + (s.at + 1) + '</b></button>';
+            '<span><strong>' + esc(s.title) + '</strong><small>' + esc(s.by) + (s.end > s.at ? ' &middot; ' + (s.end - s.at + 1) + ' pages' : '') + '</small></span><b>' + (s.at + 1) + '</b></button>';
         }).join('') +
       '</div>';
     });
@@ -831,7 +906,7 @@
   }
   function whereIs(n) {
     if (n === 0) return 'Cover';
-    if (n >= total - 1) return MS ? 'Out ' + (UPCOMING || 'now') : 'Back cover';
+    if (n >= total - 1) return 'Back cover';
     if (n === 1) return 'From the editors';
     if (n === 2) return 'Contents';
     var label = 'Masthead';
@@ -845,7 +920,7 @@
   }
   // marks the story (or page) the reader is on, in a list
   function markHere(root) {
-    if (!root || (!flip && !MS)) return;
+    if (!root || !flip) return;
     var land = isLandscape();
     var lo = current, hi = current;
     if (land && current > 0 && current < total - 1) { lo = current % 2 === 1 ? current : current - 1; hi = lo + 1; }
@@ -862,7 +937,7 @@
   /* ---------- sharing: a link that opens the magazine, at this page ---------- */
   var SHARE_BASE = 'https://www.catalyst-magazine.com/magazine';
   function shareURL() {
-    var key = MS ? (MS.list[current] ? MS.list[current].key : '') : here();
+    var key = here();
     if (!current || !key || key === 'cover') return SHARE_BASE;
     return SHARE_BASE + '?at=' + encodeURIComponent(key);
   }
@@ -878,12 +953,12 @@
     var url = shareURL();
     var data = { title: 'The Catalyst \u00b7 ' + EDITION, text: 'Flip through the ' + EDITION + ' edition of The Catalyst', url: url };
     var copy = function () {
-      var done = function () { toast(current > 0 ? (MS ? 'Link copied. It opens the magazine here.' : 'Link copied. It opens the magazine at this page.') : 'Link copied. It opens the magazine.'); };
+      var done = function () { toast(current > 0 ? 'Link copied. It opens the magazine at this page.' : 'Link copied. It opens the magazine.'); };
       if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(url).then(done, function () { window.prompt('Copy this link:', url); });
       else window.prompt('Copy this link:', url);
     };
     // phones and Safari have a share sheet; elsewhere the link is copied
-    if (navigator.share && (MS || layout && layout.phone || /Mac|iPhone|iPad/.test(navigator.platform) && navigator.maxTouchPoints > 0)) {
+    if (navigator.share && (layout && layout.phone || /Mac|iPhone|iPad/.test(navigator.platform) && navigator.maxTouchPoints > 0)) {
       navigator.share(data).catch(function (e) { if (e && e.name !== 'AbortError') copy(); });
     } else copy();
   }
@@ -967,20 +1042,29 @@
     PAGES.forEach(function (p) { bookEl.appendChild(p); });
 
     var start = startKey ? findPage(startKey, startAt) : (startAt || 0);
-    flip = new window.St.PageFlip(bookEl, {
-      width: pw, height: ph, size: 'fixed',
-      minWidth: Math.floor(pw * 0.75), maxWidth: pw, minHeight: Math.floor(ph * 0.75), maxHeight: ph,
-      showCover: true, usePortrait: true, autoSize: false,
-      drawShadow: true, maxShadowOpacity: 0.55,
-      flippingTime: REDUCED ? 350 : 1100,
-      mobileScrollSupport: false, swipeDistance: 24,
-      showPageCorners: true, clickEventForward: true,
-      startPage: Math.max(0, Math.min(start, total - 1)),
-      startZIndex: 1
-    });
-    gate(flip);
-    flip.loadFromHTML(PAGES);
-    flip.on('flip', function (e) { current = e.data; dlg.classList.add('is-used'); update(); });
+    if (layout.phone) {
+      flip = pageTurn(bookEl, { width: pw, height: ph, startPage: Math.max(0, Math.min(start, total - 1)), reduced: REDUCED });
+      flip.loadFromHTML(PAGES);
+      // reading: the controls step aside once a page is turned; a tap in the middle brings them back
+      flip.on('tap', function () { closeFly(true); dlg.classList.toggle('is-calm'); });
+      flip.on('changeState', function (e) { if (e.data === 'user_fold') dlg.classList.add('is-turned'); });
+      flip.on('flip', function (e) { current = e.data; dlg.classList.add('is-used'); if (current > 1) dlg.classList.add('is-calm'); else dlg.classList.remove('is-calm'); update(); });
+    } else {
+      flip = new window.St.PageFlip(bookEl, {
+        width: pw, height: ph, size: 'fixed',
+        minWidth: Math.floor(pw * 0.75), maxWidth: pw, minHeight: Math.floor(ph * 0.75), maxHeight: ph,
+        showCover: true, usePortrait: true, autoSize: false,
+        drawShadow: true, maxShadowOpacity: 0.55,
+        flippingTime: REDUCED ? 350 : 1100,
+        mobileScrollSupport: false, swipeDistance: 24,
+        showPageCorners: true, clickEventForward: true,
+        startPage: Math.max(0, Math.min(start, total - 1)),
+        startZIndex: 1
+      });
+      gate(flip);
+      flip.loadFromHTML(PAGES);
+      flip.on('flip', function (e) { current = e.data; dlg.classList.add('is-used'); update(); });
+    }
     flip.on('changeState', function (e) { if (e.data === 'user_fold') closeFly(); });
     flip.on('changeState', function (e) { if (e.data === 'user_fold' || e.data === 'flipping') dlg.classList.add('is-used'); });
     current = flip.getCurrentPageIndex();
@@ -993,10 +1077,10 @@
   function isLandscape() { return flip && flip.getOrientation && flip.getOrientation() === 'landscape'; }
 
   function update() {
-    if (!flip && !MS) return;
+    if (!flip) return;
     var land = isLandscape();
     var front = current === 0, back = current >= total - 1;
-    if (!MS) {
+    if (!layout.phone) {
       bookEl.classList.toggle('is-front', land && front);
       bookEl.classList.toggle('is-back', land && back && !front);
       var pw = layout.pw;
@@ -1007,8 +1091,7 @@
     prevBtn.disabled = current <= 0;
     nextBtn.disabled = current >= total - 1;
     var label, lo = current, hi = current;
-    if (MS) label = (current + 1) + ' / ' + total;
-    else if (front) label = 'Cover';
+    if (front) label = 'Cover';
     else if (back) label = 'Back cover';
     else if (land) { lo = current % 2 === 1 ? current : current - 1; hi = lo + 1; label = 'Pages ' + (lo + 1) + '&ndash;' + (hi + 1) + ' of ' + total; }
     else label = 'Page ' + (current + 1) + ' of ' + total;
@@ -1044,12 +1127,11 @@
       if (secNow) secNow.stories.forEach(function (s) { if (hi >= s.at && lo <= s.end) story = story || s; });
       now.style.setProperty('--sec', secNow ? secNow.color : '#c9a14a');
       now.querySelector('b').textContent = secNow ? secNow.no + ' \u00b7 ' + secNow.name : 'The Catalyst';
-      now.querySelector('small').textContent = story ? story.title : (secNow ? (lo <= secNow.at + 1 ? (lo === secNow.at ? (MS ? 'A note from ' + secNow.editor : 'Section opener') : 'A note from ' + secNow.editor) : '') : whereIs(lo));
+      now.querySelector('small').textContent = story ? story.title : (secNow ? (lo <= secNow.at + 1 ? (lo === secNow.at ? 'Section opener' : 'A note from ' + secNow.editor) : '') : whereIs(lo));
     }
   }
 
   function go(dir) {
-    if (MS) { msGo(current + dir); return; }
     if (!flip) return;
     dlg.classList.add('is-used');
     // slide the book toward the centre as the cover opens (or closes)
@@ -1060,7 +1142,6 @@
     if (dir > 0) flip.flipNext('bottom'); else flip.flipPrev('bottom');
   }
   function turnTo(n) {
-    if (MS) { msGo(n); return; }
     if (!flip) return;
     n = Math.max(0, Math.min(n, total - 1));
     if (n === current) return;
@@ -1094,8 +1175,7 @@
   document.addEventListener('keydown', function (e) { if (e.key === 'Tab' || e.key === 'Enter' || e.key === ' ') byKeys = true; }, true);
   document.addEventListener('pointerdown', function () { byKeys = false; }, true);
   function open() {
-    var phone = sheetMode();
-    var lib = phone ? Promise.resolve() : loadLib();
+    var lib = phoneMode() ? Promise.resolve() : loadLib();
     lib.then(function () {
       if (!dlg) buildDialog();
       lastFocus = document.activeElement;
@@ -1103,19 +1183,9 @@
       if (dlg.showModal) dlg.showModal(); else dlg.setAttribute('open', '');
       // focus goes in for screen readers; the ring shows only for people using the keyboard
       dlg.querySelector('.fb-x').focus({ preventScroll: true, focusVisible: byKeys });
-      if (phone) {
-        opened = true;
-        if (MS) { update(); return; }
-        setBusy(true);
-        return Promise.all([loadData(), loadFonts()]).then(function (r) {
-          DATA_JSON = r[0];
-          var k = startKey; startKey = '';
-          try { mountSheets(k); } finally { setBusy(false); }
-        });
-      }
-      if (MS) unmountSheets();
+      dlg.classList.remove('is-calm');
       var first = !opened, s = sizes();
-      var need = !flip || !layout || s.pw !== layout.pw || s.ph !== layout.ph || s.landscape !== layout.landscape || s.cols !== layout.cols;
+      var need = !flip || !layout || s.phone !== layout.phone || s.pw !== layout.pw || s.ph !== layout.ph || s.landscape !== layout.landscape || s.cols !== layout.cols;
       opened = true;
       if (!need) { update(); return; }
       setBusy(true);
@@ -1127,7 +1197,13 @@
         return remount(k, at);
       }).then(function () {
         // the first time, the cover swings open by itself
-        if (first && current === 0 && !REDUCED) setTimeout(function () { if (flip && current === 0 && dlg.open) go(1); }, 750);
+        if (!first || current !== 0 || REDUCED) return;
+        // phones: the cover's corner lifts, to show it turns (twice, until it is turned)
+        if (layout.phone) {
+          [900, 4200].forEach(function (ms) { setTimeout(function () { if (flip && flip.peek && current === 0 && dlg.open && !dlg.classList.contains('is-turned')) flip.peek(); }, ms); });
+          return;
+        }
+        setTimeout(function () { if (flip && current === 0 && dlg.open) go(1); }, 750);
       });
     }).catch(function (e) {
       if (window.console) console.error('flipbook:', e);
@@ -1144,270 +1220,249 @@
   }
 
 
-  /* ---------- phones: the edition as swipeable sheets ----------
-     A page curl on a phone means a dozen small pages per story. Phones get
-     the magazine the way magazine apps do it instead: one full-screen sheet
-     per story, read by scrolling down and swiped sideways to the next, with
-     a gentle turn as the sheets pass. Sections, contents, the editors' notes
-     and the masthead are sheets too. */
-  var MS = null, msRaf = 0, msLastY = 0, msHideT = 0;
-  function sheetMode() {
+  /* ---------- phones: the page turn ----------
+     On a phone the page is the whole screen, and it turns the way paper does:
+     the corner you pull comes over and shows the back of the sheet (the print
+     faintly through it), the page beneath catches its shadow, and the page
+     goes all the way over. Drag it (it follows the finger), flick it, or tap
+     the right or left edge. It takes the same pages as the book on a desktop
+     and answers the same calls StPageFlip does, so the contents, dock, list
+     and share link work unchanged. */
+  function phoneMode() {
     var W = window.innerWidth, H = window.innerHeight;
     return W < 700 || (H < 520 && !!window.matchMedia && window.matchMedia('(pointer: coarse)').matches);
   }
-  function wordCount(art) {
-    var n = 0;
-    (art && art.blocks || []).forEach(function (b) { if (b.t === 'p' || b.t === 'ul') n += (b.h || '').replace(/<[^>]+>/g, ' ').split(/\s+/).filter(Boolean).length; });
-    return n;
-  }
-  function srcset(s) { return s.img2 ? ' srcset="' + esc(s.img) + ' 800w, ' + esc(s.img2) + ' 1600w" sizes="100vw"' : ''; }
-  function sheetBody(art) {
-    var blocks = art.blocks, html = '', seen = 0, lastP = -1, pulled = false, pull = art.pull;
-    blocks.forEach(function (b, i) { if (b.t === 'p') lastP = i; });
-    // the pull quote goes after the paragraph that says it, unless that is the last one
-    var pullAfter = -1;
-    if (pull && pull.q) {
-      var probe = pull.q.replace(/[“”"]/g, '').slice(0, 40);
-      blocks.forEach(function (b, i) { if (pullAfter < 0 && b.t === 'p' && (b.h || '').replace(/<[^>]+>/g, '').replace(/[“”"]/g, '').indexOf(probe) >= 0) pullAfter = i; });
-      if (pullAfter < 0 || pullAfter >= lastP) pullAfter = -1;
-    }
-    blocks.forEach(function (b, i) {
-      var n = b.t === 'fig' ? figure(b, 'ms') : block(b);
-      if (b.t === 'p') {
-        if (!seen) n.classList.add('mg-first');
-        if (i === lastP) endMark(n);
-        seen++;
-      }
-      html += n.outerHTML;
-      if (i === pullAfter && !pulled) {
-        pulled = true;
-        html += '<blockquote class="ms-pull"><span aria-hidden="true">&ldquo;</span><p>' + esc(pull.q) + '</p><cite><b>' + esc(pull.who) + '</b>' + (pull.where ? ' &middot; ' + esc(pull.where) : '') + '</cite></blockquote>';
-      }
-    });
-    return html;
-  }
-  function storyCard(s, sec, small) {
-    return '<button type="button" class="ms-card' + (small ? ' is-small' : '') + '" data-go="' + s.at + '" style="--sec:' + esc(sec.color) + '">' +
-      '<span class="ms-card-img"><img src="' + esc(s.img) + '" alt="" loading="lazy" decoding="async" width="800" height="450"></span>' +
-      '<span class="ms-card-t"><small>' + esc(sec.no) + ' &middot; ' + esc(sec.name) + '</small><strong>' + esc(s.title) + '</strong><em>' + esc(s.by) + (s.mins ? ' &middot; ' + s.mins + ' min read' : '') + '</em></span></button>';
-  }
-  function buildSheets(ed, data) {
-    var st = data && data.stories ? data.stories : {};
-    var list = [];
-    var add = function (it) { it.i = list.length; list.push(it); return it; };
-    add({ key: 'cover', cls: 'ms-cover', label: 'Cover' });
-    add({ key: 'letter', cls: 'ms-letter', label: 'From the editors' });
-    add({ key: 'contents', cls: 'ms-toc', label: 'Contents' });
-    ed.forEach(function (sec) {
-      sec.at = add({ key: 'sec:' + sec.id, cls: 'ms-sec', sec: sec, label: sec.name }).i;
-      sec.stories.forEach(function (s) {
-        var art = st[s.slug];
-        s.mins = art ? Math.max(1, Math.round(wordCount(art) / 230)) : 0;
-        s.at = s.end = add({ key: s.slug, cls: 'ms-story', sec: sec, story: s, art: art, label: s.title }).i;
-      });
-      sec.end = list.length - 1;
-    });
-    MAST = add({ key: 'masthead', cls: 'ms-mast', label: 'Masthead' }).i;
-    add({ key: 'end', cls: 'ms-end', label: UPCOMING ? 'Out ' + UPCOMING : 'Out now' });
+  function pageTurn(root, o) {
+    var W = o.width, H = o.height, pages = [], cur = 0, ev = {}, T = null, raf = 0, start = null, eatClick = false, dead = false;
+    root.classList.add('pt');
+    root.insertAdjacentHTML('beforeend',
+      '<div class="pt-cast" aria-hidden="true"><i></i></div>' +
+      '<div class="pt-flap" aria-hidden="true"><div class="pt-flap-in"></div><div class="pt-flap-paper"></div><div class="pt-flap-lit"><i></i></div></div>');
+    var cast = root.querySelector('.pt-cast'), castI = cast.firstChild;
+    var flap = root.querySelector('.pt-flap'), flapIn = flap.firstChild, flapLit = flap.lastChild.firstChild;
 
-    var letter = document.getElementById('wx-letter');
-    list.forEach(function (it, i) {
-      var next = list[i + 1], sec = it.sec, h = '';
-      if (it.key === 'cover') {
-        h = '<div class="ms-cover-in"><img src="/edition-art/winter/cover-2027-1100.webp?v=4" alt="The Catalyst, ' + esc(EDITION) + ': the future of health is ______" decoding="async"></div>' +
-          '<button type="button" class="ms-swipe" data-go="1">Swipe to open<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></button>';
-      } else if (it.key === 'letter') {
-        h = '<div class="ms-pad">' + (letter ? letter.innerHTML : '') + '</div>';
-      } else if (it.key === 'contents') {
-        h = '<div class="ms-pad"><h2 class="ms-toc-h">Contents</h2><p class="ms-toc-sub">The future of health is&hellip;</p>' +
-          ed.map(function (sc) {
-            return '<div class="ms-toc-sec" style="--sec:' + esc(sc.color) + '"><button type="button" class="ms-toc-st" data-go="' + sc.at + '"><b>' + esc(sc.no) + '</b><em>' + esc(sc.em) + '</em></button>' +
-              sc.stories.map(function (s) {
-                return '<button type="button" class="ms-toc-ln" data-go="' + s.at + '"><img src="' + esc(s.img) + '" alt="" loading="lazy" decoding="async" width="800" height="450"><span><strong>' + esc(s.title) + '</strong><small>' + esc(s.by) + '</small></span></button>';
-              }).join('') + '</div>';
-          }).join('') +
-          '<div class="ms-toc-more"><button type="button" data-go="1">From the editors</button><button type="button" data-go="' + MAST + '">Masthead</button></div></div>';
-      } else if (it.cls === 'ms-sec') {
-        var t = document.createElement('div'); t.innerHTML = sec.note;
-        var face = t.querySelector('.wx-note-face'), body = t.querySelector('.wx-note-body'), sign = t.querySelector('.wx-note-sign');
-        h = '<header class="ms-sec-top">' + (sec.art ? '<figure class="ms-sec-art"><img src="' + esc(sec.art) + '" alt="" decoding="async"></figure>' : '') +
-          '<p class="ms-sec-no">Section ' + esc(sec.no) + '</p><h2 class="ms-sec-h">The future of health is <em>' + esc(sec.em) + '</em></h2></header>' +
-          '<div class="ms-pad">' +
-          '<div class="ms-note">' +
-            '<p class="ms-note-k">' + (face ? '<img src="' + esc(face.getAttribute('src')) + '" alt="" width="44" height="44" loading="lazy">' : '') + '<span>A note from the editor<b>' + esc(sec.editor) + '</b></span></p>' +
-            '<p class="ms-note-hi">Dear reader,</p>' + (body ? body.outerHTML : '') + (sign ? sign.outerHTML : '') +
-          '</div>' +
-          '<p class="ms-in-k">In this section</p>' + sec.stories.map(function (s) { return storyCard(s, sec, true); }).join('') + '</div>';
-      } else if (it.story) {
-        var s = it.story;
-        h = '<figure class="ms-hero"><img src="' + esc(s.img) + '"' + srcset(s) + ' alt="" decoding="async"' + (i > 4 ? ' loading="lazy"' : '') + ' width="800" height="450"></figure>' +
-          '<div class="ms-pad">' +
-            '<p class="ms-kick"><span>' + esc(sec.no) + ' &middot; ' + esc(sec.name) + '</span>' + (s.format ? '<span>' + esc(s.format) + '</span>' : '') + '</p>' +
-            '<h2 class="ms-h">' + esc(s.title) + '</h2>' +
-            (s.t2 ? '<p class="ms-t2">' + esc(s.t2) + '</p>' : '') +
-            (s.dek ? '<p class="ms-dek">' + esc(s.dek) + '</p>' : '') +
-            '<p class="ms-by"><span>By <b>' + esc(s.by) + '</b></span>' + (s.mins ? '<span>' + s.mins + ' min read</span>' : '') + '</p>' +
-            '<div class="ms-body">' + (it.art && it.art.blocks && it.art.blocks.length ? sheetBody(it.art) : '<p class="ms-out">Out ' + esc(UPCOMING || 'now') + '</p>') + '</div>' +
-            (next && next.story ? '<div class="ms-next"><p class="ms-next-k">Next story</p>' + storyCard(next.story, next.sec) + '</div>'
-              : next && next.cls === 'ms-sec' ? '<div class="ms-next"><p class="ms-next-k">Next section</p><button type="button" class="ms-next-sec" data-go="' + next.i + '" style="--sec:' + esc(next.sec.color) + '"><small>Section ' + esc(next.sec.no) + '</small>The future of health is <em>' + esc(next.sec.em) + '</em></button></div>'
-              : next && next.key === 'masthead' ? '<div class="ms-next"><p class="ms-next-k">That&rsquo;s the issue</p><div class="ms-toc-more"><button type="button" data-go="2">Contents</button><button type="button" data-go="' + next.i + '">Who made it</button><button type="button" data-go="0">The cover</button></div></div>'
-              : '') +
-          '</div>';
-      } else if (it.key === 'masthead') {
-        h = '<div class="ms-pad">' + mastInner(ed, writerNames(ed)) + '</div>';
-      } else if (it.key === 'end') {
-        h = '<div class="ms-pad">' +
-          (UPCOMING
-            ? '<p class="ms-end-big">12<span>.</span>15</p><p class="ms-end-t">Every story in this edition goes live on ' + esc(UPCOMING) + ' at catalyst-magazine.com. Subscribe, and we&rsquo;ll send it to you the day it&rsquo;s out.</p>' +
-              '<div class="ms-end-row"><button type="button" class="ms-btn is-solid" data-subscribe>Subscribe</button><button type="button" class="ms-btn" data-go="0">Back to the cover</button></div>'
-            : '<p class="ms-end-big">Out <span>now</span></p><p class="ms-end-t">Every story in this edition is live at catalyst-magazine.com.</p>' +
-              '<div class="ms-end-row"><a class="ms-btn is-solid" href="#stories" data-read>Read the edition</a><button type="button" class="ms-btn" data-go="0">Back to the cover</button></div>') +
-          '<div class="ms-end-tiles" aria-hidden="true">' + ed.map(function (sc) { return '<i style="background:' + esc(sc.color) + '"></i>'; }).join('') + '</div>' +
-          '<p class="ms-end-foot">The Catalyst &middot; STEM in the Nation&rsquo;s Capital</p></div>';
-      }
-      it.html = h;
-    });
-    return list;
-  }
-  function sheetIndex(key) {
-    if (!MS || !key) return 0;
-    key = String(key).replace(/^note:/, 'sec:').replace(/^pull:/, '').replace(/:\d+$/, '');
-    for (var i = 0; i < MS.list.length; i++) if (MS.list[i].key === key) return i;
-    return 0;
-  }
-  function mountSheets(startKey) {
-    if (flip) { var old = flip; flip = null; retire(old); }
-    stage.querySelectorAll('.fb-book, .ms').forEach(function (n) { n.remove(); });
-    layout = null;
-    dlg.classList.add('is-sheets', 'is-phone');
-    dlg.classList.remove('is-one');
-    ED = readEdition();
-    var list = buildSheets(ED, DATA_JSON);
-    var track = document.createElement('div');
-    track.className = 'ms';
-    track.innerHTML = list.map(function (it) {
-      return '<section class="ms-sheet ' + it.cls + '" data-k="' + esc(it.key) + '"' + (it.sec ? ' style="--sec:' + esc(it.sec.color) + '"' : '') + ' aria-label="' + esc(it.label) + '">' +
-        '<div class="ms-paper"><div class="ms-read" aria-hidden="true"><i></i></div>' + it.html + '</div></section>';
-    }).join('');
-    stage.insertBefore(track, loadingEl);
-    MS = { track: track, list: list, sheets: [].slice.call(track.children) };
-    total = list.length;
-    current = Math.max(0, Math.min(sheetIndex(startKey), total - 1));
-    MS.sheets.forEach(function (sh) { sh.firstElementChild.addEventListener('scroll', onSheetScroll, { passive: true }); });
-    track.addEventListener('scroll', onTrackScroll, { passive: true });
-    var touched = function () { if (MS) MS.touched = true; };
-    track.addEventListener('touchstart', touched, { passive: true });
-    track.addEventListener('pointerdown', touched, { passive: true });
-    track.addEventListener('wheel', touched, { passive: true });
-    fillDrawer();
-    fillDock();
-    requestAnimationFrame(function () {
-      track.scrollLeft = current * track.clientWidth;
-      paintTurn();
-      update();
-      // the first time, the cover lifts aside to show the letter under it: it swipes
-      if (current === 0 && !REDUCED && !MS.nudged) {
-        MS.nudged = true;
-        setTimeout(msPeek, 900);
-        setTimeout(msPeek, 4200);
-      }
-    });
-  }
-  // the peek: the track slides a little way to the next sheet and back, turning it as it goes
-  function msPeek() {
-    if (!MS || current !== 0 || MS.touched || MS.peeking) return;
-    var tr = MS.track, W = tr.clientWidth || 1, amp = Math.min(96, W * 0.24), t0 = 0, D = 1400;
-    var ease = function (x) { return 1 - Math.pow(1 - x, 3); };
-    MS.peeking = true;
-    tr.classList.add('is-jump');
-    requestAnimationFrame(function step(now) {
-      if (!t0) t0 = now;
-      if (!MS || MS.track !== tr || MS.touched) { tr.classList.remove('is-jump'); if (MS) MS.peeking = false; return; }
-      var p = Math.min(1, (now - t0) / D);
-      var v = p < 0.38 ? ease(p / 0.38) : 1 - ease((p - 0.38) / 0.62);
-      tr.scrollLeft = Math.round(v * amp);
-      if (p < 1) requestAnimationFrame(step);
-      else { tr.scrollLeft = 0; tr.classList.remove('is-jump'); MS.peeking = false; }
-    });
-  }
-  function unmountSheets() {
-    if (!MS) return;
-    MS.track.remove();
-    MS = null;
-    dlg.classList.remove('is-sheets', 'is-phone', 'is-calm');
-  }
-  // the sheets turn a little as they pass, like pages
-  function paintTurn() {
-    msRaf = 0;
-    if (!MS) return;
-    var W = MS.track.clientWidth || 1, x = MS.track.scrollLeft;
-    var pos = x / W, lo = Math.floor(pos), hi = Math.ceil(pos);
-    MS.sheets.forEach(function (sh, i) {
-      if (i < lo - 1 || i > hi + 1) { if (sh.style.transform) { sh.style.transform = ''; sh.style.removeProperty('--shade'); } return; }
-      var t = Math.max(-1, Math.min(1, i - pos));
-      if (REDUCED || Math.abs(t) < 0.001) { sh.style.transform = ''; sh.style.removeProperty('--shade'); return; }
-      sh.style.transformOrigin = t > 0 ? '0% 50%' : '100% 50%';
-      sh.style.transform = 'perspective(1100px) rotateY(' + (t * 24).toFixed(2) + 'deg) scale(' + (1 - Math.abs(t) * 0.08).toFixed(3) + ')';
-      sh.style.setProperty('--shade', (Math.abs(t) * 0.5).toFixed(3));
-    });
-  }
-  function onTrackScroll() {
-    if (!MS) return;
-    if (!msRaf) msRaf = requestAnimationFrame(paintTurn);
-    var i = Math.round(MS.track.scrollLeft / (MS.track.clientWidth || 1));
-    if (i !== current && i >= 0 && i < total) {
-      current = i;
-      dlg.classList.add('is-used');
-      dlg.classList.remove('is-calm');
-      update();
+    function emit(n, d) { (ev[n] || []).forEach(function (f) { f({ data: d }); }); }
+    function clamp(n) { return Math.max(0, Math.min(n, pages.length - 1)); }
+    function paint() {
+      pages.forEach(function (p, i) {
+        var d = i - cur;
+        p.classList.toggle('is-cur', d === 0);
+        // the pages either side are laid out (hidden) so their pictures are ready
+        p.classList.toggle('is-near', d !== 0 && Math.abs(d) <= 2);
+      });
     }
-  }
-  // reading: the bars step aside while you scroll down a story, and come back when you scroll up
-  function onSheetScroll(ev) {
-    if (!MS) return;
-    var el = ev.currentTarget, y = el.scrollTop, max = el.scrollHeight - el.clientHeight;
-    var bar = el.querySelector('.ms-read i');
-    if (bar) bar.style.transform = 'scaleX(' + (max > 0 ? Math.min(1, y / max) : 0).toFixed(3) + ')';
-    if (el.parentNode !== MS.sheets[current]) return;
-    var dy = y - msLastY;
-    msLastY = y;
-    if (y < 80 || y > max - 40) dlg.classList.remove('is-calm');
-    else if (dy > 6) { dlg.classList.add('is-calm'); closeFly(true); }
-    else if (dy < -10) dlg.classList.remove('is-calm');
-  }
-  function msGo(n) {
-    if (!MS) return;
-    n = Math.max(0, Math.min(n, total - 1));
-    var W = MS.track.clientWidth;
-    dlg.classList.remove('is-calm');
-    if (Math.abs(n - current) > 1 || REDUCED) {
-      // a long jump: no blur of passing sheets, the new one simply settles in
-      MS.track.classList.add('is-jump');
-      MS.track.scrollLeft = n * W;
-      var paper = MS.sheets[n].firstElementChild;
-      paper.scrollTop = 0;
-      MS.sheets[n].classList.remove('is-in'); void MS.sheets[n].offsetWidth; MS.sheets[n].classList.add('is-in');
-      setTimeout(function () { if (MS) MS.track.classList.remove('is-jump'); }, 60);
-    } else MS.track.scrollTo({ left: n * W, behavior: 'smooth' });
-    msLastY = MS.sheets[n].firstElementChild.scrollTop;
+    // the fold: the line halfway between the corner and where it is pulled to
+    function geom(F, C) {
+      var dx = C.x - F.x, dy = C.y - F.y, len = Math.sqrt(dx * dx + dy * dy);
+      if (len < 0.5) return null;
+      var nx = dx / len, ny = dy / len, mx = (C.x + F.x) / 2, my = (C.y + F.y) / 2;
+      return { nx: nx, ny: ny, mx: mx, my: my, d: mx * nx + my * ny };
+    }
+    // the part of the page on one side of the fold, as a polygon
+    function side(g, far) {
+      var pts = [[0, 0], [W, 0], [W, H], [0, H]], out = [];
+      var f = function (p) { var s = p[0] * g.nx + p[1] * g.ny - g.d; return far ? s : -s; };
+      for (var i = 0; i < 4; i++) {
+        var a = pts[i], b = pts[(i + 1) % 4], sa = f(a), sb = f(b);
+        if (sa >= 0) out.push(a);
+        if ((sa >= 0) !== (sb >= 0)) { var t = sa / (sa - sb); out.push([a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t]); }
+      }
+      return out.length > 2 ? 'polygon(' + out.map(function (p) { return p[0].toFixed(1) + 'px ' + p[1].toFixed(1) + 'px'; }).join(',') + ')' : '';
+    }
+    function band(el, g) {
+      el.style.transform = 'translate(' + g.mx.toFixed(1) + 'px,' + g.my.toFixed(1) + 'px) rotate(' + Math.atan2(g.ny, g.nx).toFixed(4) + 'rad) translateY(-50%)';
+    }
+    function draw(F) {
+      var g = geom(F, T.corner);
+      if (!g) { T.turn.style.clipPath = ''; flap.style.visibility = 'hidden'; cast.style.visibility = 'hidden'; return; }
+      var near = side(g, false), far = side(g, true);
+      T.turn.style.clipPath = near || 'polygon(0 0,0 0,0 0)';
+      // the back of the sheet: the page mirrored across the fold
+      var a = 1 - 2 * g.nx * g.nx, b = -2 * g.nx * g.ny, d = 1 - 2 * g.ny * g.ny;
+      flap.style.transform = 'matrix(' + [a, b, b, d, 2 * g.d * g.nx, 2 * g.d * g.ny].map(function (v) { return v.toFixed(4); }).join(',') + ')';
+      flap.style.clipPath = far || 'polygon(0 0,0 0,0 0)';
+      flap.style.visibility = far ? 'visible' : 'hidden';
+      band(flapLit, g);
+      band(castI, g);
+      cast.style.visibility = far ? 'visible' : 'hidden';
+      // how far over it is: the shadows deepen as the sheet lifts and soften as it lands
+      var p = Math.max(0, Math.min(1, (W - F.x) / (2 * W)));
+      var lift = Math.sin(Math.PI * Math.min(1, p * 1.15));
+      root.style.setProperty('--pt-lift', lift.toFixed(3));
+    }
+    function begin(dir, corner) {
+      var to = cur + dir;
+      if (to < 0 || to >= pages.length) return false;
+      return setup(cur, to, corner);
+    }
+    function setup(from, to, corner) {
+      var fwd = to > from;
+      var turn = fwd ? pages[from] : pages[to], under = fwd ? pages[to] : pages[from];
+      T = { from: from, to: to, fwd: fwd, turn: turn, under: under, corner: { x: W, y: corner === 'top' ? 0 : H } };
+      pages.forEach(function (p) { p.classList.remove('is-turn', 'is-under'); });
+      turn.classList.add('is-turn');
+      under.classList.add('is-under');
+      var copy = turn.cloneNode(true);
+      copy.classList.remove('is-cur', 'is-near', 'is-turn', 'is-under');
+      copy.removeAttribute('data-k');
+      copy.querySelectorAll('[id]').forEach(function (n) { n.removeAttribute('id'); });
+      flapIn.innerHTML = '';
+      flapIn.appendChild(copy);
+      root.classList.add('is-turning');
+      T.F = { x: fwd ? W : -W, y: T.corner.y };
+      draw(T.F);
+      return true;
+    }
+    function end(done) {
+      var t = T; T = null;
+      cancelAnimationFrame(raf); raf = 0;
+      root.classList.remove('is-turning');
+      t.turn.style.clipPath = '';
+      t.turn.classList.remove('is-turn'); t.under.classList.remove('is-under');
+      flapIn.innerHTML = '';
+      flap.style.visibility = cast.style.visibility = 'hidden';
+      if (done) { cur = t.to; paint(); emit('flip', cur); } else paint();
+      emit('changeState', 'read');
+    }
+    // the corner travels to where it lands, the way a page falls: quick, then easing in
+    function run(toX, ms, done, arc) {
+      var F0 = { x: T.F.x, y: T.F.y }, t0 = 0, C = T.corner;
+      var ease = function (x) { return arc ? (x < 0.5 ? 4 * x * x * x : 1 - Math.pow(-2 * x + 2, 3) / 2) : 1 - Math.pow(1 - x, 3); };
+      emit('changeState', 'flipping');
+      cancelAnimationFrame(raf);
+      raf = requestAnimationFrame(function step(now) {
+        if (!T || dead) return;
+        if (!t0) t0 = now;
+        var k = Math.min(1, (now - t0) / ms), e = ease(k);
+        var x = F0.x + (toX - F0.x) * e;
+        // a turn started by a tap or a button lifts from the corner in a gentle arc
+        var bow = arc ? Math.sin(Math.PI * e) * H * 0.07 : 0;
+        var y = F0.y + (C.y - F0.y) * e + (C.y ? -bow : bow);
+        T.F = { x: x, y: y };
+        draw(T.F);
+        if (k < 1) raf = requestAnimationFrame(step); else end(done);
+      });
+    }
+    function animTo(n) {
+      if (dead) return;
+      n = clamp(n);
+      if (T) { if (T.anim) end(true); else end(false); }
+      if (n === cur) return;
+      if (o.reduced) { cur = n; paint(); emit('flip', cur); return; }
+      if (!setup(cur, n, 'bottom')) return;
+      T.anim = true;
+      run(T.fwd ? -W : W, 820, true, true);
+    }
+
+    /* fingers */
+    var interactive = function (t) { return t && t.closest && t.closest('a, button, input, [data-go]'); };
+    function down(e) {
+      if (dead || (e.pointerType === 'mouse' && e.button !== 0)) return;
+      if (T && T.anim) end(true);
+      start = { x: e.clientX, y: e.clientY, t: Date.now(), id: e.pointerId, moved: false, track: [] };
+    }
+    function where(e) { var r = root.getBoundingClientRect(); return { x: e.clientX - r.left, y: e.clientY - r.top }; }
+    function move(e) {
+      if (!start || e.pointerId !== start.id) return;
+      var dx = e.clientX - start.x, dy = e.clientY - start.y;
+      if (!T) {
+        if (Math.abs(dx) < 8 || Math.abs(dx) < Math.abs(dy) * 0.8) { if (Math.abs(dy) > 12) start.moved = true; return; }
+        var p0 = where({ clientX: start.x, clientY: start.y });
+        if (!begin(dx < 0 ? 1 : -1, p0.y < H * 0.4 ? 'top' : 'bottom')) { start.moved = true; return; }
+        start.moved = true;
+        emit('changeState', 'user_fold');
+        try { root.setPointerCapture(e.pointerId); } catch (err) {}
+      }
+      if (T.anim) return;
+      e.preventDefault();
+      // the corner moves a little faster than the finger, so a thumb's swipe turns the whole page
+      var fx = T.fwd ? W + dx * 1.9 : -W + dx * 1.9;
+      fx = Math.max(-W, Math.min(W, fx));
+      var p = (W - fx) / (2 * W);
+      var lift = Math.sin(Math.PI * p) * H * 0.06;
+      var fy = T.corner.y + dy * 0.45 + (T.corner.y ? -lift : lift);
+      fy = Math.max(-H * 0.1, Math.min(H * 1.1, fy));
+      T.F = { x: fx, y: fy };
+      draw(T.F);
+      start.track.push({ x: e.clientX, t: e.timeStamp || Date.now() });
+      if (start.track.length > 6) start.track.shift();
+    }
+    function up(e) {
+      if (!start || e.pointerId !== start.id) return;
+      var s = start; start = null;
+      if (!T) {
+        // a tap: the edges turn the page, the middle shows or hides the controls
+        if (s.moved || Date.now() - s.t > 500 || interactive(e.target)) return;
+        var p = where(e);
+        if (p.x > W * 0.72 || p.x < W * 0.28) { emit('changeState', 'user_fold'); animTo(p.x > W * 0.5 ? cur + 1 : cur - 1); }
+        else emit('tap', p);
+        return;
+      }
+      if (T.anim) return;
+      eatClick = true; setTimeout(function () { eatClick = false; }, 60);
+      var v = 0, tr = s.track;
+      if (tr.length > 1) { var a = tr[0], b = tr[tr.length - 1]; v = (b.x - a.x) / Math.max(1, b.t - a.t); }
+      var p2 = T.fwd ? (W - T.F.x) / (2 * W) : (T.F.x + W) / (2 * W);
+      var flick = T.fwd ? -v : v;
+      var go = flick > 0.3 || (p2 > 0.28 && flick > -0.2);
+      var toX = go ? (T.fwd ? -W : W) : (T.fwd ? W : -W);
+      var left = Math.abs(toX - T.F.x) / (2 * W);
+      run(toX, Math.max(200, Math.min(560, left * 760)), go, false);
+    }
+    function cancel(e) { if (start && e.pointerId === start.id) { start = null; if (T && !T.anim) run(T.fwd ? W : -W, 260, false, false); } }
+    function click(e) { if (eatClick) { e.preventDefault(); e.stopPropagation(); } }
+    root.addEventListener('pointerdown', down);
+    root.addEventListener('pointermove', move);
+    root.addEventListener('pointerup', up);
+    root.addEventListener('pointercancel', cancel);
+    root.addEventListener('click', click, true);
+
+    var api = {
+      on: function (n, f) { (ev[n] = ev[n] || []).push(f); return api; },
+      loadFromHTML: function (list) { pages = list; cur = clamp(o.startPage || 0); paint(); },
+      getCurrentPageIndex: function () { return cur; },
+      getOrientation: function () { return 'portrait'; },
+      flipNext: function () { animTo(cur + 1); },
+      flipPrev: function () { animTo(cur - 1); },
+      flip: function (n) { animTo(n); },
+      turnToPage: function (n) { if (T) end(false); cur = clamp(n); paint(); emit('flip', cur); },
+      // the corner lifts and settles: this page turns
+      peek: function () {
+        if (dead || T || cur >= pages.length - 1 || o.reduced) return;
+        if (!setup(cur, cur + 1, 'bottom')) return;
+        T.anim = true;
+        var t0 = 0;
+        raf = requestAnimationFrame(function step(now) {
+          if (!T || dead) return;
+          if (!t0) t0 = now;
+          var k = Math.min(1, (now - t0) / 1500), s = Math.sin(Math.PI * k);
+          var e = k < 0.5 ? s * s : s;   // up briskly, down softly
+          T.F = { x: W - W * 0.42 * e, y: H - H * 0.07 * e };
+          draw(T.F);
+          if (k < 1) raf = requestAnimationFrame(step); else end(false);
+        });
+      },
+      destroy: function () {
+        dead = true; cancelAnimationFrame(raf);
+        root.removeEventListener('pointerdown', down);
+        root.removeEventListener('pointermove', move);
+        root.removeEventListener('pointerup', up);
+        root.removeEventListener('pointercancel', cancel);
+        root.removeEventListener('click', click, true);
+      }
+    };
+    return api;
   }
 
   window.addEventListener('resize', function () {
     if (!dlg || !dlg.open) return;
     clearTimeout(resizeT);
     resizeT = setTimeout(function () {
-      var want = sheetMode();
-      if (want && !MS) { var k = flip ? here() : ''; mountSheets(k); return; }
-      if (!want && MS) {
-        var key = MS.list[current] ? MS.list[current].key : '';
-        unmountSheets();
-        loadLib().then(function () { remount(key === 'cover' ? '' : key, 0); });
-        return;
-      }
-      if (MS) { MS.track.classList.add('is-jump'); MS.track.scrollLeft = current * MS.track.clientWidth; paintTurn(); setTimeout(function () { if (MS) MS.track.classList.remove('is-jump'); }, 60); return; }
       var s = sizes();
-      if (layout && s.pw === layout.pw && s.ph === layout.ph && s.landscape === layout.landscape && s.cols === layout.cols) return;
-      remount(here(), current);
+      if (layout && layout.phone && s.sideways) return;      // turned sideways: wait for it to come back upright
+      if (layout && s.phone === layout.phone && s.pw === layout.pw && s.ph === layout.ph && s.landscape === layout.landscape && s.cols === layout.cols) return;
+      var k = here();
+      (s.phone ? Promise.resolve() : loadLib()).then(function () { remount(k, current); });
     }, 260);
   });
 
