@@ -612,11 +612,17 @@ html.fb-open, html.fb-open body { overflow: hidden; }
 .mg-col .mg-fig.is-wrap figcaption { font-size: .7em; }
 .mg-fig-img { position: relative; width: 100%; overflow: hidden; }
 .mg-fig-img img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; }
-.mg-fig figcaption { margin-top: .65em; font: 400 .74em/1.45 var(--wx-sans); color: #4a5163; text-align: left; text-wrap: pretty; }
+/* caption under the picture, and above it, flush right, the credit: one short line in small
+   capitals, as magazines set it ("Photo: Name/Agency", "Courtesy of …", "Source: …") */
+.mg-fig figcaption { display: flex; flex-direction: column; margin-top: .45em; font: 400 .74em/1.45 var(--wx-sans); color: #4a5163; text-align: left; text-wrap: pretty; }
 .mg-fig figcaption b { font-weight: 600; color: #10213a; }
-.mg-fig figcaption em { font-style: italic; }
+.mg-fig figcaption em, .mg-fig figcaption i { font-style: italic; }
 .mg-fig figcaption a { color: inherit; }
-.mg-fig-c { display: block; margin-top: .25em; font-size: .86em; letter-spacing: .02em; color: #8a7f6c; }
+.mg-fig-c { order: -1; margin: 0 0 .5em; font: 500 .8em/1.3 var(--wx-sans); letter-spacing: .08em; text-transform: uppercase; text-align: right; text-wrap: balance; color: #8d8573; }
+.mg-fig .mg-fig-c i { font-style: normal; }
+.mg-fig .mg-fig-c a { color: inherit; text-decoration: none; }
+.mg-fig .mg-fig-c a:hover, .mg-fig .mg-fig-c a:focus-visible { text-decoration: underline; text-decoration-color: currentColor; text-underline-offset: 2px; }
+.mg-fig-n { margin-top: .4em; font-size: .8em; line-height: 1.4; color: #8d8573; }
 .mg-fig.is-col .mg-fig-img { max-height: calc(var(--ph, 700px) * .42); }
 .mg-top:not(:empty) { margin-bottom: 3cqw; padding-bottom: 2.6cqw; border-bottom: 1px solid rgba(28, 37, 55, .14); }
 .mg-top .mg-fig { width: min(100%, calc(var(--ph, 700px) * .44 * var(--r, 1.5))); margin: 0 auto; }
@@ -625,6 +631,7 @@ html.fb-open, html.fb-open body { overflow: hidden; }
 .mg-top .mg-fig.is-portrait { width: 100%; display: grid; grid-template-columns: 40% minmax(0, 1fr); align-items: end; gap: 3.4cqw; }
 .mg-top .mg-fig.is-portrait .mg-fig-img { max-height: calc(var(--ph, 700px) * .34); }
 .mg-top .mg-fig.is-portrait figcaption { margin: 0 0 .2em; font-size: .82em; }
+.mg-top .mg-fig.is-portrait .mg-fig-c { order: 0; margin: .7em 0 0; text-align: left; }   /* beside a portrait the credit follows the caption */
 
 /* a quote page, where a section needs to open on a left page */
 .mg-pull .mg-pad { justify-content: center; padding: 12cqw 11cqw 14cqw; }

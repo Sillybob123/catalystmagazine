@@ -36,7 +36,7 @@
   var book = document.querySelector('[data-wx-book]');
   if (!hits.length) return;
 
-  var DATA = '/edition-art/winter/2027/magazine.json?v=3';
+  var DATA = '/edition-art/winter/2027/magazine.json?v=4';
   var RATIO = 3584 / 4800;                  // the printed page: the cover's own proportions
   var REDUCED = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
   var UPCOMING = document.body.getAttribute('data-upcoming');
@@ -402,7 +402,11 @@
     // --r lets the figure take the picture's own width, so the caption lines up under it
     return el('<figure class="mg-fig' + (portrait ? ' is-portrait' : '') + (where ? ' is-' + where : '') + '" style="--r:' + (b.iw / b.ih).toFixed(4) + '">' +
       '<div class="mg-fig-img" style="aspect-ratio:' + b.iw + ' / ' + b.ih + '"><img src="' + esc(b.src) + '?v=1" alt="" loading="lazy" decoding="async" width="' + b.iw + '" height="' + b.ih + '"></div>' +
-      '<figcaption>' + (b.title ? '<b>' + esc(b.title) + '</b> ' : '') + (b.cap || '') + (b.credit ? ' <span class="mg-fig-c">' + b.credit + '</span>' : '') + '</figcaption>' +
+      // the credit is one small line set flush right under the picture (css puts it first);
+      // it follows the caption in the markup so a screen reader hears the caption first
+      '<figcaption><span class="mg-fig-t">' + (b.title ? '<b>' + esc(b.title) + '</b> ' : '') + (b.cap || '') + '</span>' +
+        (b.credit ? '<span class="mg-fig-c">' + b.credit + '</span>' : '') +
+        (b.note ? '<span class="mg-fig-n">' + b.note + '</span>' : '') + '</figcaption>' +
     '</figure>');
   }
   function block(b) {
@@ -523,7 +527,9 @@
           continue;
         }
       }
-      if (empty(c) && ci === 0 && !cur.opener) { c.appendChild(node); cur.text = true; nextCol(); continue; }   // too big for any page: let it clip
+      // too big for any page: let it clip (but only on a page with nothing above the text;
+      // under a picture it simply moves on, or a subhead or lines would be cut off at the foot)
+      if (empty(c) && ci === 0 && !cur.opener && !cur.top.firstElementChild) { c.appendChild(node); cur.text = true; nextCol(); continue; }
       // a subhead never ends a column
       var last = c.lastElementChild;
       queue.unshift(it.node ? it : { b: b, node: node });
@@ -734,7 +740,7 @@
       }).join('') + '</div>' +
       '<div class="mg-mast-g"><h3>Writers</h3><p class="mg-mast-run">' + names.map(function (n) { return '<span>' + esc(n) + '</span>'; }).join(' ') + '</p></div>' +
       '<p class="mg-mast-note"><i>The Catalyst</i> is Washington, D.C.&rsquo;s student-run science magazine. ' + esc(EDITION) + ', No. 06' +
-        (UPCOMING ? ', out ' + esc(UPCOMING) : '') + ', at catalyst-magazine.com. Photographs inside the stories are credited beside them.</p>';
+        (UPCOMING ? ', out ' + esc(UPCOMING) : '') + ', at catalyst-magazine.com. Pictures inside the stories are credited where they appear.</p>';
   }
 
   // a quote, word for word from the story that just ended, where a section needs to open on a left page
