@@ -71,7 +71,7 @@
     var all = Promise.all(FONTS.map(function (f) { return document.fonts.load(f).catch(function () {}); }));
     return Promise.race([all, new Promise(function (r) { setTimeout(r, 2500); })]);
   }
-  function warm() { loadLib().catch(function () {}); loadData(); }
+  function warm() { if (!sheetMode()) loadLib().catch(function () {}); loadData(); }
 
   // on arrival the cover peeks open and a bubble says "Open me", until the
   // reader touches the magazine
@@ -470,20 +470,8 @@
 
     // masthead: the editors, then every writer in the bylines
     toLeft(null, null);
-    var writers = {};
-    ed.forEach(function (sec) { sec.stories.forEach(function (s) { s.by.split(/\s+and\s+|,\s*/).forEach(function (n) { n = n.trim(); if (n) writers[n] = 1; }); }); });
-    var names = Object.keys(writers).sort(function (a, b) {
-      var la = a.split(' ').slice(-1)[0], lb = b.split(' ').slice(-1)[0];
-      return la === lb ? a.localeCompare(b) : la.localeCompare(lb);
-    });
-    var mast = add(page('mg-mast',
-      '<div class="mg-pad"><h2>Masthead</h2>' +
-        '<p class="mg-mast-intro">The Catalyst is Washington, D.C.&rsquo;s student-run science magazine. These are the people who made this edition.</p>' +
-        '<div class="mg-mast-g"><h3>Editors-in-Chief</h3><p>' + esc(EDITORS_IN_CHIEF) + '</p></div>' +
-        '<div class="mg-mast-g"><h3>Section editors</h3>' + ed.map(function (sec) { return '<p>' + esc(sec.editor) + ' <span>&middot; ' + esc(sec.name) + '</span></p>'; }).join('') + '</div>' +
-        '<div class="mg-mast-g"><h3>Writers</h3><div class="mg-mast-cols">' + names.map(function (n) { return '<p>' + esc(n) + '</p>'; }).join('') + '</div></div>' +
-        '<p class="mg-mast-note">The photographs inside the stories are credited beside them.</p>' +
-      '</div>' + folio(), { key: 'masthead' }));
+    var names = writerNames(ed);
+    var mast = add(page('mg-mast', '<div class="mg-pad">' + mastInner(ed, names) + '</div>' + folio(), { key: 'masthead' }));
 
     var tiles = ed.map(function (sec) { return '<i style="background:' + esc(sec.color) + '"></i>'; }).join('');
     add(page('mg-end',
@@ -508,6 +496,23 @@
     // page numbers
     pages.forEach(function (p, i) { var f = p.querySelector('[data-folio]'); if (f) f.textContent = i + 1; });
     return { pages: pages, mastAt: pages.indexOf(mast) };
+  }
+
+  function writerNames(ed) {
+    var writers = {};
+    ed.forEach(function (sec) { sec.stories.forEach(function (s) { s.by.split(/\s+and\s+|,\s*/).forEach(function (n) { n = n.trim(); if (n) writers[n] = 1; }); }); });
+    return Object.keys(writers).sort(function (a, b) {
+      var la = a.split(' ').slice(-1)[0], lb = b.split(' ').slice(-1)[0];
+      return la === lb ? a.localeCompare(b) : la.localeCompare(lb);
+    });
+  }
+  function mastInner(ed, names) {
+    return '<h2>Masthead</h2>' +
+      '<p class="mg-mast-intro">The Catalyst is Washington, D.C.&rsquo;s student-run science magazine. These are the people who made this edition.</p>' +
+      '<div class="mg-mast-g"><h3>Editors-in-Chief</h3><p>' + esc(EDITORS_IN_CHIEF) + '</p></div>' +
+      '<div class="mg-mast-g"><h3>Section editors</h3>' + ed.map(function (sec) { return '<p>' + esc(sec.editor) + ' <span>&middot; ' + esc(sec.name) + '</span></p>'; }).join('') + '</div>' +
+      '<div class="mg-mast-g"><h3>Writers</h3><div class="mg-mast-cols">' + names.map(function (n) { return '<p>' + esc(n) + '</p>'; }).join('') + '</div></div>' +
+      '<p class="mg-mast-note">The photographs inside the stories are credited beside them.</p>';
   }
 
   // a quote, word for word from the story that just ended, where a section needs to open on a left page
@@ -535,7 +540,7 @@
 
   /* ---------- the reader ---------- */
   var dlg, stage, bookEl, shadow, atEl, prevBtn, nextBtn, tabsEl, drawer, scrim, loadingEl, dock, fly, foot;
-  var flyFor = null, flyT = 0, hoverT = 0, startPage = -1;
+  var flyFor = null, flyT = 0, hoverT = 0, startPage = -1, startKey = '';
   var flip = null, current = 0, total = 0, opened = false, layout = null, resizeT = 0, ED = null, PAGES = [], MAST = 0;
 
   function sizes() {
@@ -615,7 +620,7 @@
       else if (!fly.hidden) { ev.preventDefault(); closeFly(true); }
     });
     dlg.addEventListener('keydown', function (ev) {
-      if (!flip || !drawer.hidden) return;
+      if ((!flip && !MS) || !drawer.hidden) return;
       if (ev.target && ev.target.closest && ev.target.closest('.fb-drawer, .fb-fly')) return;
       if (ev.key === 'ArrowRight' || ev.key === 'PageDown') { ev.preventDefault(); go(1); }
       else if (ev.key === 'ArrowLeft' || ev.key === 'PageUp') { ev.preventDefault(); go(-1); }
@@ -657,11 +662,11 @@
     ED.forEach(function (sec) {
       big += '<div class="fb-dr-sec" style="--sec:' + esc(sec.color) + '">' +
         '<button type="button" class="fb-dr-sh" data-go="' + sec.at + '"><i></i><span><small>Section ' + esc(sec.no) + '</small>The future of health is <em>' + esc(sec.em) + '</em></span><b>' + (sec.at + 1) + '</b></button>' +
-        '<button type="button" class="fb-dr-x is-note" data-go="' + (sec.at + 1) + '"><span>A note from ' + esc(sec.editor) + '</span><b>' + (sec.at + 2) + '</b></button>' +
+        '<button type="button" class="fb-dr-x is-note" data-go="' + (MS ? sec.at : sec.at + 1) + '"><span>A note from ' + esc(sec.editor) + '</span><b>' + (MS ? sec.at + 1 : sec.at + 2) + '</b></button>' +
         sec.stories.map(function (s) {
           return '<button type="button" class="fb-dr-st" data-go="' + s.at + '" data-range="' + s.at + '-' + s.end + '">' +
             '<img src="' + esc(s.img) + '" alt="" loading="lazy" decoding="async" width="96" height="54">' +
-            '<span><strong>' + esc(s.title) + '</strong><small>' + esc(s.by) + (s.end > s.at ? ' &middot; ' + (s.end - s.at + 1) + ' pages' : '') + '</small></span><b>' + (s.at + 1) + '</b></button>';
+            '<span><strong>' + esc(s.title) + '</strong><small>' + esc(s.by) + (MS ? (s.mins ? ' &middot; ' + s.mins + ' min read' : '') : (s.end > s.at ? ' &middot; ' + (s.end - s.at + 1) + ' pages' : '')) + '</small></span><b>' + (s.at + 1) + '</b></button>';
         }).join('') +
       '</div>';
     });
@@ -826,7 +831,7 @@
   }
   function whereIs(n) {
     if (n === 0) return 'Cover';
-    if (n >= total - 1) return 'Back cover';
+    if (n >= total - 1) return MS ? 'Out ' + (UPCOMING || 'now') : 'Back cover';
     if (n === 1) return 'From the editors';
     if (n === 2) return 'Contents';
     var label = 'Masthead';
@@ -840,7 +845,7 @@
   }
   // marks the story (or page) the reader is on, in a list
   function markHere(root) {
-    if (!root || !flip) return;
+    if (!root || (!flip && !MS)) return;
     var land = isLandscape();
     var lo = current, hi = current;
     if (land && current > 0 && current < total - 1) { lo = current % 2 === 1 ? current : current - 1; hi = lo + 1; }
@@ -857,9 +862,9 @@
   /* ---------- sharing: a link that opens the magazine, at this page ---------- */
   var SHARE_BASE = 'https://www.catalyst-magazine.com/magazine';
   function shareURL() {
-    var land = isLandscape(), n = current;
-    if (land && current > 0 && current < total - 1) n = current % 2 === 1 ? current : current - 1;
-    return SHARE_BASE + (n > 0 ? '?p=' + (n + 1) : '');
+    var key = MS ? (MS.list[current] ? MS.list[current].key : '') : here();
+    if (!current || !key || key === 'cover') return SHARE_BASE;
+    return SHARE_BASE + '?at=' + encodeURIComponent(key);
   }
   var toastT = 0;
   function toast(msg) {
@@ -873,12 +878,12 @@
     var url = shareURL();
     var data = { title: 'The Catalyst \u00b7 ' + EDITION, text: 'Flip through the ' + EDITION + ' edition of The Catalyst', url: url };
     var copy = function () {
-      var done = function () { toast(current > 0 ? 'Link copied. It opens the magazine at this page.' : 'Link copied. It opens the magazine.'); };
+      var done = function () { toast(current > 0 ? (MS ? 'Link copied. It opens the magazine here.' : 'Link copied. It opens the magazine at this page.') : 'Link copied. It opens the magazine.'); };
       if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(url).then(done, function () { window.prompt('Copy this link:', url); });
       else window.prompt('Copy this link:', url);
     };
     // phones and Safari have a share sheet; elsewhere the link is copied
-    if (navigator.share && (layout && layout.phone || /Mac|iPhone|iPad/.test(navigator.platform) && navigator.maxTouchPoints > 0)) {
+    if (navigator.share && (MS || layout && layout.phone || /Mac|iPhone|iPad/.test(navigator.platform) && navigator.maxTouchPoints > 0)) {
       navigator.share(data).catch(function (e) { if (e && e.name !== 'AbortError') copy(); });
     } else copy();
   }
@@ -920,6 +925,9 @@
   function findPage(key, fallback) {
     if (!key) return fallback || 0;
     for (var i = 0; i < PAGES.length; i++) if (PAGES[i].getAttribute('data-k') === key) return i;
+    if (key === 'end') return Math.max(0, PAGES.length - 2);
+    if (!/:/.test(key)) key += ':0';
+    for (var i2 = 0; i2 < PAGES.length; i2++) if (PAGES[i2].getAttribute('data-k') === key) return i2;
     var m = key.match(/^(.*):(\d+)$/);
     if (m) {   // the same story, nearest page
       var best = -1;
@@ -985,19 +993,22 @@
   function isLandscape() { return flip && flip.getOrientation && flip.getOrientation() === 'landscape'; }
 
   function update() {
-    if (!flip) return;
+    if (!flip && !MS) return;
     var land = isLandscape();
     var front = current === 0, back = current >= total - 1;
-    bookEl.classList.toggle('is-front', land && front);
-    bookEl.classList.toggle('is-back', land && back && !front);
-    var pw = layout.pw;
-    var bw = land ? (front || back ? pw : pw * 2) : pw;
-    shadow.style.setProperty('--bw', bw + 'px');
-    shadow.style.transform = 'none';
+    if (!MS) {
+      bookEl.classList.toggle('is-front', land && front);
+      bookEl.classList.toggle('is-back', land && back && !front);
+      var pw = layout.pw;
+      var bw = land ? (front || back ? pw : pw * 2) : pw;
+      shadow.style.setProperty('--bw', bw + 'px');
+      shadow.style.transform = 'none';
+    }
     prevBtn.disabled = current <= 0;
     nextBtn.disabled = current >= total - 1;
     var label, lo = current, hi = current;
-    if (front) label = 'Cover';
+    if (MS) label = (current + 1) + ' / ' + total;
+    else if (front) label = 'Cover';
     else if (back) label = 'Back cover';
     else if (land) { lo = current % 2 === 1 ? current : current - 1; hi = lo + 1; label = 'Pages ' + (lo + 1) + '&ndash;' + (hi + 1) + ' of ' + total; }
     else label = 'Page ' + (current + 1) + ' of ' + total;
@@ -1033,11 +1044,12 @@
       if (secNow) secNow.stories.forEach(function (s) { if (hi >= s.at && lo <= s.end) story = story || s; });
       now.style.setProperty('--sec', secNow ? secNow.color : '#c9a14a');
       now.querySelector('b').textContent = secNow ? secNow.no + ' \u00b7 ' + secNow.name : 'The Catalyst';
-      now.querySelector('small').textContent = story ? story.title : (secNow ? (lo <= secNow.at + 1 ? (lo === secNow.at ? 'Section opener' : 'A note from ' + secNow.editor) : '') : whereIs(lo));
+      now.querySelector('small').textContent = story ? story.title : (secNow ? (lo <= secNow.at + 1 ? (lo === secNow.at ? (MS ? 'A note from ' + secNow.editor : 'Section opener') : 'A note from ' + secNow.editor) : '') : whereIs(lo));
     }
   }
 
   function go(dir) {
+    if (MS) { msGo(current + dir); return; }
     if (!flip) return;
     dlg.classList.add('is-used');
     // slide the book toward the centre as the cover opens (or closes)
@@ -1048,6 +1060,7 @@
     if (dir > 0) flip.flipNext('bottom'); else flip.flipPrev('bottom');
   }
   function turnTo(n) {
+    if (MS) { msGo(n); return; }
     if (!flip) return;
     n = Math.max(0, Math.min(n, total - 1));
     if (n === current) return;
@@ -1077,15 +1090,30 @@
     });
   }
 
-  var lastFocus = null;
+  var lastFocus = null, byKeys = false;
+  document.addEventListener('keydown', function (e) { if (e.key === 'Tab' || e.key === 'Enter' || e.key === ' ') byKeys = true; }, true);
+  document.addEventListener('pointerdown', function () { byKeys = false; }, true);
   function open() {
-    var lib = loadLib();
+    var phone = sheetMode();
+    var lib = phone ? Promise.resolve() : loadLib();
     lib.then(function () {
       if (!dlg) buildDialog();
       lastFocus = document.activeElement;
       document.documentElement.classList.add('fb-open');
       if (dlg.showModal) dlg.showModal(); else dlg.setAttribute('open', '');
-      dlg.querySelector('.fb-x').focus({ preventScroll: true });
+      // focus goes in for screen readers; the ring shows only for people using the keyboard
+      dlg.querySelector('.fb-x').focus({ preventScroll: true, focusVisible: byKeys });
+      if (phone) {
+        opened = true;
+        if (MS) { update(); return; }
+        setBusy(true);
+        return Promise.all([loadData(), loadFonts()]).then(function (r) {
+          DATA_JSON = r[0];
+          var k = startKey; startKey = '';
+          try { mountSheets(k); } finally { setBusy(false); }
+        });
+      }
+      if (MS) unmountSheets();
       var first = !opened, s = sizes();
       var need = !flip || !layout || s.pw !== layout.pw || s.ph !== layout.ph || s.landscape !== layout.landscape || s.cols !== layout.cols;
       opened = true;
@@ -1094,8 +1122,9 @@
       return Promise.all([loadData(), loadFonts()]).then(function (r) {
         DATA_JSON = r[0];
         var at = flip ? current : (startPage > 0 ? startPage : 0);
-        startPage = -1;
-        return remount(flip ? here() : '', at);
+        var k = flip ? here() : startKey;
+        startPage = -1; startKey = '';
+        return remount(k, at);
       }).then(function () {
         // the first time, the cover swings open by itself
         if (first && current === 0 && !REDUCED) setTimeout(function () { if (flip && current === 0 && dlg.open) go(1); }, 750);
@@ -1114,10 +1143,268 @@
     if (lastFocus && lastFocus.focus) lastFocus.focus({ preventScroll: true });
   }
 
+
+  /* ---------- phones: the edition as swipeable sheets ----------
+     A page curl on a phone means a dozen small pages per story. Phones get
+     the magazine the way magazine apps do it instead: one full-screen sheet
+     per story, read by scrolling down and swiped sideways to the next, with
+     a gentle turn as the sheets pass. Sections, contents, the editors' notes
+     and the masthead are sheets too. */
+  var MS = null, msRaf = 0, msLastY = 0, msHideT = 0;
+  function sheetMode() {
+    var W = window.innerWidth, H = window.innerHeight;
+    return W < 700 || (H < 520 && !!window.matchMedia && window.matchMedia('(pointer: coarse)').matches);
+  }
+  function wordCount(art) {
+    var n = 0;
+    (art && art.blocks || []).forEach(function (b) { if (b.t === 'p' || b.t === 'ul') n += (b.h || '').replace(/<[^>]+>/g, ' ').split(/\s+/).filter(Boolean).length; });
+    return n;
+  }
+  function srcset(s) { return s.img2 ? ' srcset="' + esc(s.img) + ' 800w, ' + esc(s.img2) + ' 1600w" sizes="100vw"' : ''; }
+  function sheetBody(art) {
+    var blocks = art.blocks, html = '', seen = 0, lastP = -1, pulled = false, pull = art.pull;
+    blocks.forEach(function (b, i) { if (b.t === 'p') lastP = i; });
+    // the pull quote goes after the paragraph that says it, unless that is the last one
+    var pullAfter = -1;
+    if (pull && pull.q) {
+      var probe = pull.q.replace(/[“”"]/g, '').slice(0, 40);
+      blocks.forEach(function (b, i) { if (pullAfter < 0 && b.t === 'p' && (b.h || '').replace(/<[^>]+>/g, '').replace(/[“”"]/g, '').indexOf(probe) >= 0) pullAfter = i; });
+      if (pullAfter < 0 || pullAfter >= lastP) pullAfter = -1;
+    }
+    blocks.forEach(function (b, i) {
+      var n = b.t === 'fig' ? figure(b, 'ms') : block(b);
+      if (b.t === 'p') {
+        if (!seen) n.classList.add('mg-first');
+        if (i === lastP) endMark(n);
+        seen++;
+      }
+      html += n.outerHTML;
+      if (i === pullAfter && !pulled) {
+        pulled = true;
+        html += '<blockquote class="ms-pull"><span aria-hidden="true">&ldquo;</span><p>' + esc(pull.q) + '</p><cite><b>' + esc(pull.who) + '</b>' + (pull.where ? ' &middot; ' + esc(pull.where) : '') + '</cite></blockquote>';
+      }
+    });
+    return html;
+  }
+  function storyCard(s, sec, small) {
+    return '<button type="button" class="ms-card' + (small ? ' is-small' : '') + '" data-go="' + s.at + '" style="--sec:' + esc(sec.color) + '">' +
+      '<span class="ms-card-img"><img src="' + esc(s.img) + '" alt="" loading="lazy" decoding="async" width="800" height="450"></span>' +
+      '<span class="ms-card-t"><small>' + esc(sec.no) + ' &middot; ' + esc(sec.name) + '</small><strong>' + esc(s.title) + '</strong><em>' + esc(s.by) + (s.mins ? ' &middot; ' + s.mins + ' min read' : '') + '</em></span></button>';
+  }
+  function buildSheets(ed, data) {
+    var st = data && data.stories ? data.stories : {};
+    var list = [];
+    var add = function (it) { it.i = list.length; list.push(it); return it; };
+    add({ key: 'cover', cls: 'ms-cover', label: 'Cover' });
+    add({ key: 'letter', cls: 'ms-letter', label: 'From the editors' });
+    add({ key: 'contents', cls: 'ms-toc', label: 'Contents' });
+    ed.forEach(function (sec) {
+      sec.at = add({ key: 'sec:' + sec.id, cls: 'ms-sec', sec: sec, label: sec.name }).i;
+      sec.stories.forEach(function (s) {
+        var art = st[s.slug];
+        s.mins = art ? Math.max(1, Math.round(wordCount(art) / 230)) : 0;
+        s.at = s.end = add({ key: s.slug, cls: 'ms-story', sec: sec, story: s, art: art, label: s.title }).i;
+      });
+      sec.end = list.length - 1;
+    });
+    MAST = add({ key: 'masthead', cls: 'ms-mast', label: 'Masthead' }).i;
+    add({ key: 'end', cls: 'ms-end', label: UPCOMING ? 'Out ' + UPCOMING : 'Out now' });
+
+    var letter = document.getElementById('wx-letter');
+    list.forEach(function (it, i) {
+      var next = list[i + 1], sec = it.sec, h = '';
+      if (it.key === 'cover') {
+        h = '<div class="ms-cover-in"><img src="/edition-art/winter/cover-2027-1100.webp?v=4" alt="The Catalyst, ' + esc(EDITION) + ': the future of health is ______" decoding="async"></div>' +
+          '<button type="button" class="ms-swipe" data-go="1">Swipe to open<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></button>';
+      } else if (it.key === 'letter') {
+        h = '<div class="ms-pad">' + (letter ? letter.innerHTML : '') + '</div>';
+      } else if (it.key === 'contents') {
+        h = '<div class="ms-pad"><h2 class="ms-toc-h">Contents</h2><p class="ms-toc-sub">The future of health is&hellip;</p>' +
+          ed.map(function (sc) {
+            return '<div class="ms-toc-sec" style="--sec:' + esc(sc.color) + '"><button type="button" class="ms-toc-st" data-go="' + sc.at + '"><b>' + esc(sc.no) + '</b><em>' + esc(sc.em) + '</em></button>' +
+              sc.stories.map(function (s) {
+                return '<button type="button" class="ms-toc-ln" data-go="' + s.at + '"><img src="' + esc(s.img) + '" alt="" loading="lazy" decoding="async" width="800" height="450"><span><strong>' + esc(s.title) + '</strong><small>' + esc(s.by) + '</small></span></button>';
+              }).join('') + '</div>';
+          }).join('') +
+          '<div class="ms-toc-more"><button type="button" data-go="1">From the editors</button><button type="button" data-go="' + MAST + '">Masthead</button></div></div>';
+      } else if (it.cls === 'ms-sec') {
+        var t = document.createElement('div'); t.innerHTML = sec.note;
+        var face = t.querySelector('.wx-note-face'), body = t.querySelector('.wx-note-body'), sign = t.querySelector('.wx-note-sign');
+        h = '<header class="ms-sec-top">' + (sec.art ? '<figure class="ms-sec-art"><img src="' + esc(sec.art) + '" alt="" decoding="async"></figure>' : '') +
+          '<p class="ms-sec-no">Section ' + esc(sec.no) + '</p><h2 class="ms-sec-h">The future of health is <em>' + esc(sec.em) + '</em></h2></header>' +
+          '<div class="ms-pad">' +
+          '<div class="ms-note">' +
+            '<p class="ms-note-k">' + (face ? '<img src="' + esc(face.getAttribute('src')) + '" alt="" width="44" height="44" loading="lazy">' : '') + '<span>A note from the editor<b>' + esc(sec.editor) + '</b></span></p>' +
+            '<p class="ms-note-hi">Dear reader,</p>' + (body ? body.outerHTML : '') + (sign ? sign.outerHTML : '') +
+          '</div>' +
+          '<p class="ms-in-k">In this section</p>' + sec.stories.map(function (s) { return storyCard(s, sec, true); }).join('') + '</div>';
+      } else if (it.story) {
+        var s = it.story;
+        h = '<figure class="ms-hero"><img src="' + esc(s.img) + '"' + srcset(s) + ' alt="" decoding="async"' + (i > 4 ? ' loading="lazy"' : '') + ' width="800" height="450"></figure>' +
+          '<div class="ms-pad">' +
+            '<p class="ms-kick"><span>' + esc(sec.no) + ' &middot; ' + esc(sec.name) + '</span>' + (s.format ? '<span>' + esc(s.format) + '</span>' : '') + '</p>' +
+            '<h2 class="ms-h">' + esc(s.title) + '</h2>' +
+            (s.t2 ? '<p class="ms-t2">' + esc(s.t2) + '</p>' : '') +
+            (s.dek ? '<p class="ms-dek">' + esc(s.dek) + '</p>' : '') +
+            '<p class="ms-by"><span>By <b>' + esc(s.by) + '</b></span>' + (s.mins ? '<span>' + s.mins + ' min read</span>' : '') + '</p>' +
+            '<div class="ms-body">' + (it.art && it.art.blocks && it.art.blocks.length ? sheetBody(it.art) : '<p class="ms-out">Out ' + esc(UPCOMING || 'now') + '</p>') + '</div>' +
+            (next && next.story ? '<div class="ms-next"><p class="ms-next-k">Next story</p>' + storyCard(next.story, next.sec) + '</div>'
+              : next && next.cls === 'ms-sec' ? '<div class="ms-next"><p class="ms-next-k">Next section</p><button type="button" class="ms-next-sec" data-go="' + next.i + '" style="--sec:' + esc(next.sec.color) + '"><small>Section ' + esc(next.sec.no) + '</small>The future of health is <em>' + esc(next.sec.em) + '</em></button></div>'
+              : next && next.key === 'masthead' ? '<div class="ms-next"><p class="ms-next-k">That&rsquo;s the issue</p><div class="ms-toc-more"><button type="button" data-go="2">Contents</button><button type="button" data-go="' + next.i + '">Who made it</button><button type="button" data-go="0">The cover</button></div></div>'
+              : '') +
+          '</div>';
+      } else if (it.key === 'masthead') {
+        h = '<div class="ms-pad">' + mastInner(ed, writerNames(ed)) + '</div>';
+      } else if (it.key === 'end') {
+        h = '<div class="ms-pad">' +
+          (UPCOMING
+            ? '<p class="ms-end-big">12<span>.</span>15</p><p class="ms-end-t">Every story in this edition goes live on ' + esc(UPCOMING) + ' at catalyst-magazine.com. Subscribe, and we&rsquo;ll send it to you the day it&rsquo;s out.</p>' +
+              '<div class="ms-end-row"><button type="button" class="ms-btn is-solid" data-subscribe>Subscribe</button><button type="button" class="ms-btn" data-go="0">Back to the cover</button></div>'
+            : '<p class="ms-end-big">Out <span>now</span></p><p class="ms-end-t">Every story in this edition is live at catalyst-magazine.com.</p>' +
+              '<div class="ms-end-row"><a class="ms-btn is-solid" href="#stories" data-read>Read the edition</a><button type="button" class="ms-btn" data-go="0">Back to the cover</button></div>') +
+          '<div class="ms-end-tiles" aria-hidden="true">' + ed.map(function (sc) { return '<i style="background:' + esc(sc.color) + '"></i>'; }).join('') + '</div>' +
+          '<p class="ms-end-foot">The Catalyst &middot; STEM in the Nation&rsquo;s Capital</p></div>';
+      }
+      it.html = h;
+    });
+    return list;
+  }
+  function sheetIndex(key) {
+    if (!MS || !key) return 0;
+    key = String(key).replace(/^note:/, 'sec:').replace(/^pull:/, '').replace(/:\d+$/, '');
+    for (var i = 0; i < MS.list.length; i++) if (MS.list[i].key === key) return i;
+    return 0;
+  }
+  function mountSheets(startKey) {
+    if (flip) { var old = flip; flip = null; retire(old); }
+    stage.querySelectorAll('.fb-book, .ms').forEach(function (n) { n.remove(); });
+    layout = null;
+    dlg.classList.add('is-sheets', 'is-phone');
+    dlg.classList.remove('is-one');
+    ED = readEdition();
+    var list = buildSheets(ED, DATA_JSON);
+    var track = document.createElement('div');
+    track.className = 'ms';
+    track.innerHTML = list.map(function (it) {
+      return '<section class="ms-sheet ' + it.cls + '" data-k="' + esc(it.key) + '"' + (it.sec ? ' style="--sec:' + esc(it.sec.color) + '"' : '') + ' aria-label="' + esc(it.label) + '">' +
+        '<div class="ms-paper"><div class="ms-read" aria-hidden="true"><i></i></div>' + it.html + '</div></section>';
+    }).join('');
+    stage.insertBefore(track, loadingEl);
+    MS = { track: track, list: list, sheets: [].slice.call(track.children) };
+    total = list.length;
+    current = Math.max(0, Math.min(sheetIndex(startKey), total - 1));
+    MS.sheets.forEach(function (sh) { sh.firstElementChild.addEventListener('scroll', onSheetScroll, { passive: true }); });
+    track.addEventListener('scroll', onTrackScroll, { passive: true });
+    var touched = function () { if (MS) MS.touched = true; };
+    track.addEventListener('touchstart', touched, { passive: true });
+    track.addEventListener('pointerdown', touched, { passive: true });
+    track.addEventListener('wheel', touched, { passive: true });
+    fillDrawer();
+    fillDock();
+    requestAnimationFrame(function () {
+      track.scrollLeft = current * track.clientWidth;
+      paintTurn();
+      update();
+      // the first time, the cover lifts aside to show the letter under it: it swipes
+      if (current === 0 && !REDUCED && !MS.nudged) {
+        MS.nudged = true;
+        setTimeout(msPeek, 900);
+        setTimeout(msPeek, 4200);
+      }
+    });
+  }
+  // the peek: the track slides a little way to the next sheet and back, turning it as it goes
+  function msPeek() {
+    if (!MS || current !== 0 || MS.touched || MS.peeking) return;
+    var tr = MS.track, W = tr.clientWidth || 1, amp = Math.min(96, W * 0.24), t0 = 0, D = 1400;
+    var ease = function (x) { return 1 - Math.pow(1 - x, 3); };
+    MS.peeking = true;
+    tr.classList.add('is-jump');
+    requestAnimationFrame(function step(now) {
+      if (!t0) t0 = now;
+      if (!MS || MS.track !== tr || MS.touched) { tr.classList.remove('is-jump'); if (MS) MS.peeking = false; return; }
+      var p = Math.min(1, (now - t0) / D);
+      var v = p < 0.38 ? ease(p / 0.38) : 1 - ease((p - 0.38) / 0.62);
+      tr.scrollLeft = Math.round(v * amp);
+      if (p < 1) requestAnimationFrame(step);
+      else { tr.scrollLeft = 0; tr.classList.remove('is-jump'); MS.peeking = false; }
+    });
+  }
+  function unmountSheets() {
+    if (!MS) return;
+    MS.track.remove();
+    MS = null;
+    dlg.classList.remove('is-sheets', 'is-phone', 'is-calm');
+  }
+  // the sheets turn a little as they pass, like pages
+  function paintTurn() {
+    msRaf = 0;
+    if (!MS) return;
+    var W = MS.track.clientWidth || 1, x = MS.track.scrollLeft;
+    var pos = x / W, lo = Math.floor(pos), hi = Math.ceil(pos);
+    MS.sheets.forEach(function (sh, i) {
+      if (i < lo - 1 || i > hi + 1) { if (sh.style.transform) { sh.style.transform = ''; sh.style.removeProperty('--shade'); } return; }
+      var t = Math.max(-1, Math.min(1, i - pos));
+      if (REDUCED || Math.abs(t) < 0.001) { sh.style.transform = ''; sh.style.removeProperty('--shade'); return; }
+      sh.style.transformOrigin = t > 0 ? '0% 50%' : '100% 50%';
+      sh.style.transform = 'perspective(1100px) rotateY(' + (t * 24).toFixed(2) + 'deg) scale(' + (1 - Math.abs(t) * 0.08).toFixed(3) + ')';
+      sh.style.setProperty('--shade', (Math.abs(t) * 0.5).toFixed(3));
+    });
+  }
+  function onTrackScroll() {
+    if (!MS) return;
+    if (!msRaf) msRaf = requestAnimationFrame(paintTurn);
+    var i = Math.round(MS.track.scrollLeft / (MS.track.clientWidth || 1));
+    if (i !== current && i >= 0 && i < total) {
+      current = i;
+      dlg.classList.add('is-used');
+      dlg.classList.remove('is-calm');
+      update();
+    }
+  }
+  // reading: the bars step aside while you scroll down a story, and come back when you scroll up
+  function onSheetScroll(ev) {
+    if (!MS) return;
+    var el = ev.currentTarget, y = el.scrollTop, max = el.scrollHeight - el.clientHeight;
+    var bar = el.querySelector('.ms-read i');
+    if (bar) bar.style.transform = 'scaleX(' + (max > 0 ? Math.min(1, y / max) : 0).toFixed(3) + ')';
+    if (el.parentNode !== MS.sheets[current]) return;
+    var dy = y - msLastY;
+    msLastY = y;
+    if (y < 80 || y > max - 40) dlg.classList.remove('is-calm');
+    else if (dy > 6) { dlg.classList.add('is-calm'); closeFly(true); }
+    else if (dy < -10) dlg.classList.remove('is-calm');
+  }
+  function msGo(n) {
+    if (!MS) return;
+    n = Math.max(0, Math.min(n, total - 1));
+    var W = MS.track.clientWidth;
+    dlg.classList.remove('is-calm');
+    if (Math.abs(n - current) > 1 || REDUCED) {
+      // a long jump: no blur of passing sheets, the new one simply settles in
+      MS.track.classList.add('is-jump');
+      MS.track.scrollLeft = n * W;
+      var paper = MS.sheets[n].firstElementChild;
+      paper.scrollTop = 0;
+      MS.sheets[n].classList.remove('is-in'); void MS.sheets[n].offsetWidth; MS.sheets[n].classList.add('is-in');
+      setTimeout(function () { if (MS) MS.track.classList.remove('is-jump'); }, 60);
+    } else MS.track.scrollTo({ left: n * W, behavior: 'smooth' });
+    msLastY = MS.sheets[n].firstElementChild.scrollTop;
+  }
+
   window.addEventListener('resize', function () {
     if (!dlg || !dlg.open) return;
     clearTimeout(resizeT);
     resizeT = setTimeout(function () {
+      var want = sheetMode();
+      if (want && !MS) { var k = flip ? here() : ''; mountSheets(k); return; }
+      if (!want && MS) {
+        var key = MS.list[current] ? MS.list[current].key : '';
+        unmountSheets();
+        loadLib().then(function () { remount(key === 'cover' ? '' : key, 0); });
+        return;
+      }
+      if (MS) { MS.track.classList.add('is-jump'); MS.track.scrollLeft = current * MS.track.clientWidth; paintTurn(); setTimeout(function () { if (MS) MS.track.classList.remove('is-jump'); }, 60); return; }
       var s = sizes();
       if (layout && s.pw === layout.pw && s.ph === layout.ph && s.landscape === layout.landscape && s.cols === layout.cols) return;
       remount(here(), current);
@@ -1126,9 +1413,10 @@
 
   // ?flipbook (or #magazine) opens it straight away: handy for sharing
   // /magazine (the share link, see functions/magazine.js), ?p=N opens at page N
-  var pm = location.search.match(/[?&]p=(\d+)/);
+  var pm = location.search.match(/[?&]p=(\d+)/), am = location.search.match(/[?&]at=([^&#]+)/);
   if (pm) startPage = Math.max(0, +pm[1] - 1);
-  if (/[?&]flipbook\b/.test(location.search) || location.hash === '#magazine' || /^\/magazine\/?$/.test(location.pathname) || pm) {
+  if (am) { try { startKey = decodeURIComponent(am[1]); } catch (e) { startKey = ''; } }
+  if (/[?&]flipbook\b/.test(location.search) || location.hash === '#magazine' || /^\/magazine\/?$/.test(location.pathname) || pm || am) {
     window.addEventListener('load', function () { setTimeout(open, 300); });
   }
 })();
