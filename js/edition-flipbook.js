@@ -135,9 +135,17 @@
         timer = setTimeout(peek, 1100);
       });
     }
-    // start once the pictures are in, so the first thing seen is a whole spread
-    if (document.readyState === 'complete') setTimeout(run, 200);
-    else window.addEventListener('load', function () { setTimeout(run, 200); }, { once: true });
+    // start once the pictures are in and decoded (a hidden face's picture is
+    // otherwise drawn grey for a moment as it swings into view)
+    function go() {
+      var fired = false, fire = function () { if (!fired) { fired = true; setTimeout(run, 200); } };
+      Promise.all([].map.call(book.querySelectorAll('img'), function (im) {
+        return im.decode ? im.decode().catch(function () {}) : 0;
+      })).then(fire);
+      setTimeout(fire, 1500);
+    }
+    if (document.readyState === 'complete') go();
+    else window.addEventListener('load', go, { once: true });
   })();
   // warm up as soon as someone shows interest in the magazine
   hits.forEach(function (b) {
