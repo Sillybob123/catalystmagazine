@@ -389,74 +389,54 @@ body.wx #site-footer .footer {
 .wx-lock-actions .wx-btn { min-height: 46px; }
 
 /* ============================================================
-   A NOTE FROM THE EDITOR — a correspondence card under each section's
-   heading ([data-wx-note] → the <template> it names, js/edition.js): a
-   line from the note, the editor's portrait as a postage stamp with a
-   Washington postmark (drawn by js/edition.js), signed by hand. It opens
-   as a letter on laid paper with a letterhead, in the section's colour
-   (--sec, from the cover's panel). The flip-through magazine reuses the
-   templates (styled in css/edition-flipbook.css).
+   A NOTE FROM THE EDITOR — a full-width tile under each section's heading
+   ([data-wx-note] → the <template> it names, js/edition.js): the editor's
+   photo, a line from the note, "Read the note". It opens as a letter on
+   laid paper with a letterhead and the editor's portrait as a stamp with a
+   Washington postmark (js/edition.js), in the section's colour (--sec, from
+   the cover's panel). The flip-through magazine reuses the templates
+   (styled in css/edition-flipbook.css).
    ============================================================ */
 .wx-note-btn {
-  --sec: var(--wx-accent); --paper: #fbf5ea;
-  position: relative; display: grid; grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: "txt stamp" "foot foot"; align-items: start; gap: 0 28px;
-  width: min(100%, 760px); margin: 0; padding: 26px 28px 0 30px; cursor: pointer; text-align: left;
-  border: 0; border-radius: 3px; color: #0f1b2d; isolation: isolate; -webkit-tap-highlight-color: transparent;
-  background-color: var(--paper);
-  background-image: linear-gradient(100deg, rgba(255,255,255,.65), rgba(255,255,255,0) 45%), url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .35 0 0 0 0 .28 0 0 0 0 .18 0 0 0 .07 0'/%3E%3C/filter%3E%3Crect width='180' height='180' filter='url(%23n)'/%3E%3C/svg%3E");
-  box-shadow: 0 1px 1px rgba(15, 27, 45, .08), 0 2px 6px -2px rgba(15, 27, 45, .12), 0 28px 40px -30px rgba(15, 27, 45, .55);
-  transition: transform .5s var(--wx-ease), box-shadow .5s var(--wx-ease);
+  --sec: var(--wx-accent);
+  position: relative; display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 22px;
+  width: 100%; margin: 0; padding: 22px 28px 22px 22px; cursor: pointer; text-align: left;
+  border: 0; border-radius: 22px; background: #fcfcfd; color: #1d1d22;
+  box-shadow: 0 1px 2px rgba(15, 27, 45, .05), 0 0 0 1px rgba(15, 27, 45, .05);
+  transition: transform .5s var(--wx-ease), box-shadow .5s var(--wx-ease), background-color .3s;
+  -webkit-tap-highlight-color: transparent;
 }
-/* a fine border in the section's colour, inset like a correspondence card */
-.wx-note-btn::before { content: ""; position: absolute; inset: 7px; z-index: -1; pointer-events: none; border: 1px solid var(--sec); opacity: .32; border-radius: 1px; }
-.wx-note-btn-txt { grid-area: txt; display: flex; flex-direction: column; gap: 10px; min-width: 0; padding-top: 2px; }
-.wx-note-btn-k { display: flex; align-items: center; gap: 10px; font: 600 10.5px/1.2 var(--wx-sans); letter-spacing: .22em; text-transform: uppercase; color: var(--sec); }
-.wx-note-btn-k::before { content: ""; width: 22px; height: 1px; background: currentColor; }
-.wx-note-btn-q { font: italic 400 clamp(18px, 1.6vw, 21px)/1.38 var(--wx-serif); letter-spacing: -0.006em; color: #0f1b2d; text-wrap: pretty; }
-/* the stamp: a perforated edge cut from a tiled pattern, the portrait on a cream mat */
-.wx-note-btn-stamp, .wx-note-stamp {
+.wx-note-btn-face { display: block; width: 64px; height: 64px; border-radius: 50%; object-fit: cover; background: #e9ecf0; }
+.wx-note-btn-txt { display: flex; flex-direction: column; gap: 5px; min-width: 0; }
+.wx-note-btn-k { font: 600 12px/1.2 var(--wx-sans); letter-spacing: .01em; color: var(--sec); }
+.wx-note-btn-q { font: 600 clamp(17px, 1.55vw, 21px)/1.3 var(--wx-sans); letter-spacing: -0.018em; color: #1d1d22; text-wrap: balance; }
+.wx-note-btn-by { font: 400 13.5px/1.35 var(--wx-sans); color: #6e6e76; }
+.wx-note-btn-go { display: inline-flex; align-items: center; gap: 4px; min-height: 44px; padding: 0 2px; flex: none;
+  font: 500 15px/1 var(--wx-sans); color: var(--sec); white-space: nowrap; }
+.wx-note-btn-go svg { width: 15px; height: 15px; transition: transform .35s var(--wx-ease); }
+.wx-note-btn:hover { transform: translateY(-2px); box-shadow: 0 2px 4px rgba(15, 27, 45, .05), 0 18px 40px -22px rgba(15, 27, 45, .35), 0 0 0 1px rgba(15, 27, 45, .05); }
+.wx-note-btn:hover .wx-note-btn-go { text-decoration: underline; text-underline-offset: 3px; }
+.wx-note-btn:hover .wx-note-btn-go svg { transform: translateX(3px); }
+.wx-note-btn:active { transform: scale(.995); }
+.wx-note-btn:focus-visible { outline: 2px solid var(--sec); outline-offset: 3px; }
+@media (max-width: 639px) {
+  .wx-note-btn { grid-template-columns: auto minmax(0, 1fr); gap: 14px 14px; padding: 18px 18px 8px; border-radius: 18px; }
+  .wx-note-btn-face { width: 48px; height: 48px; align-self: start; }
+  .wx-note-btn-q { font-size: 17px; }
+  .wx-note-btn-go { grid-column: 1 / -1; justify-content: flex-start; border-top: 1px solid rgba(15, 27, 45, .08); padding-top: 2px; }
+}
+@media (prefers-reduced-motion: reduce) { .wx-note-btn, .wx-note-btn * { transition: none !important; } .wx-note-btn:hover { transform: none; } }
+
+/* the letter */
+.wx-note-stamp {   /* the editor's portrait as a stamp: a perforated edge cut from a tiled pattern */
   position: relative; display: block; flex: none; width: 80px; height: 96px; padding: 7px;
   background: radial-gradient(circle at 4px 4px, rgba(0,0,0,0) 2.6px, #fffdf7 3px) -4px -4px / 8px 8px;
   filter: drop-shadow(0 1px 1px rgba(15, 27, 45, .22)) drop-shadow(0 6px 8px rgba(15, 27, 45, .14));
-  transform: rotate(3deg); transition: transform .6s var(--wx-ease);
+  transform: rotate(3deg);
 }
-.wx-note-btn-stamp { grid-area: stamp; margin: -4px 0 0 34px; }   /* the margin leaves the postmark room beside the quote */
-.wx-note-btn-stamp > span, .wx-note-stamp > span { display: block; width: 100%; height: 100%; padding: 3px; background: var(--sec); }
-.wx-note-btn-stamp img, .wx-note-stamp img { display: block; width: 100%; height: 100%; object-fit: cover; object-position: 50% 30%;
-  filter: grayscale(1) contrast(1.06) brightness(1.03); }
-/* the postmark (js/edition.js), struck across the stamp's corner */
+.wx-note-stamp > span { display: block; width: 100%; height: 100%; padding: 3px; background: var(--sec); }
+.wx-note-stamp img { display: block; width: 100%; height: 100%; object-fit: cover; object-position: 50% 30%; filter: grayscale(1) contrast(1.06) brightness(1.03); }
 .wx-post { position: absolute; pointer-events: none; color: var(--sec); opacity: .62; mix-blend-mode: multiply; }
-.wx-note-btn .wx-post { right: 63px; top: 67px; width: 74px; height: auto; transform: rotate(-12deg); transition: transform .6s var(--wx-ease), opacity .4s; }
-.wx-note-btn-foot { grid-area: foot; display: flex; align-items: flex-end; justify-content: space-between; gap: 18px; margin-top: 14px; padding: 6px 0 20px; border-top: 1px dashed rgba(15, 27, 45, .2); }
-.wx-note-btn-sig { display: flex; align-items: baseline; gap: 14px; min-width: 0; }
-.wx-note-btn-script { font: 400 44px/.9 'Mrs Saint Delafield', 'Snell Roundhand', 'Brush Script MT', cursive; color: #1d2b44; transform: rotate(-4deg) translateY(4px); transform-origin: left bottom; white-space: nowrap; }
-.wx-note-btn-by { font: 500 12.5px/1.3 var(--wx-sans); color: #5b6778; white-space: nowrap; }
-.wx-note-btn-go { position: relative; display: inline-flex; align-items: center; gap: 8px; min-height: 44px; flex: none;
-  font: 600 13.5px/1 var(--wx-sans); color: var(--sec); white-space: nowrap; }
-.wx-note-btn-go::after { content: ""; position: absolute; left: 0; right: 24px; bottom: 11px; height: 1px; background: currentColor; transform-origin: left; transform: scaleX(.35); transition: transform .45s var(--wx-ease); }
-.wx-note-btn-go svg { width: 16px; height: 16px; transition: transform .4s var(--wx-ease); }
-.wx-note-btn:hover { transform: translateY(-3px) rotate(-.3deg); box-shadow: 0 1px 1px rgba(15, 27, 45, .08), 0 4px 10px -4px rgba(15, 27, 45, .16), 0 36px 52px -34px rgba(15, 27, 45, .6); }
-.wx-note-btn:hover .wx-note-btn-stamp { transform: rotate(-1deg) translateY(-2px); }
-.wx-note-btn:hover .wx-post { transform: rotate(-20deg) translate(-2px, 1px); opacity: .72; }
-.wx-note-btn:hover .wx-note-btn-go::after { transform: scaleX(1); }
-.wx-note-btn:hover .wx-note-btn-go svg { transform: translateX(3px); }
-.wx-note-btn:active { transform: translateY(-1px) scale(.997); }
-.wx-note-btn:focus-visible { outline: 2px solid var(--sec); outline-offset: 4px; }
-@media (max-width: 639px) {
-  .wx-note-btn { gap: 0 16px; padding: 20px 18px 0 20px; }
-  .wx-note-btn-stamp { width: 64px; height: 80px; padding: 6px; }
-  .wx-note-btn-stamp { margin-left: 30px; }
-  .wx-note-btn .wx-post { right: 46px; top: 56px; width: 60px; }
-  .wx-note-btn-q { font-size: 17px; }
-  .wx-note-btn-k { letter-spacing: .16em; }
-  .wx-note-btn-k::before { display: none; }
-  .wx-note-btn-foot { flex-wrap: wrap; gap: 0 14px; padding-bottom: 12px; }
-  .wx-note-btn-script { font-size: 38px; }
-}
-@media (max-width: 400px) { .wx-note-btn-by { display: none; } }
-@media (prefers-reduced-motion: reduce) { .wx-note-btn, .wx-note-btn *, .wx-note-btn-go::after { transition: none !important; } .wx-note-btn:hover { transform: none; } }
-
-/* the letter */
 .wx-note-dlg {
   --sec: var(--wx-accent);
   position: fixed; inset: 0; margin: auto; height: fit-content;   /* the site's reset zeroes the dialog's centring margin */

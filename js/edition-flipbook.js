@@ -36,7 +36,7 @@
   if (!hits.length) return;
 
   var LIB = '/js/vendor/page-flip.browser.js?v=2.0.7';
-  var DATA = '/edition-art/winter/2027/magazine.json?v=1';
+  var DATA = '/edition-art/winter/2027/magazine.json?v=2';
   var RATIO = 3584 / 4800;                  // the printed page: the cover's own proportions
   var REDUCED = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
   var UPCOMING = document.body.getAttribute('data-upcoming');
@@ -193,7 +193,8 @@
 
   function figure(b, where) {
     var portrait = b.portrait || b.ih > b.iw * 1.05;
-    return el('<figure class="mg-fig' + (portrait ? ' is-portrait' : '') + (where ? ' is-' + where : '') + '">' +
+    // --r lets the figure take the picture's own width, so the caption lines up under it
+    return el('<figure class="mg-fig' + (portrait ? ' is-portrait' : '') + (where ? ' is-' + where : '') + '" style="--r:' + (b.iw / b.ih).toFixed(4) + '">' +
       '<div class="mg-fig-img" style="aspect-ratio:' + b.iw + ' / ' + b.ih + '"><img src="' + esc(b.src) + '?v=1" alt="" loading="lazy" decoding="async" width="' + b.iw + '" height="' + b.ih + '"></div>' +
       '<figcaption>' + (b.title ? '<b>' + esc(b.title) + '</b> ' : '') + (b.cap || '') + (b.credit ? ' <span class="mg-fig-c">' + b.credit + '</span>' : '') + '</figcaption>' +
     '</figure>');
@@ -412,7 +413,7 @@
         '<div class="mg-mast-g"><h3>Editors-in-Chief</h3><p>' + esc(EDITORS_IN_CHIEF) + '</p></div>' +
         '<div class="mg-mast-g"><h3>Section editors</h3>' + ed.map(function (sec) { return '<p>' + esc(sec.editor) + ' <span>&middot; ' + esc(sec.name) + '</span></p>'; }).join('') + '</div>' +
         '<div class="mg-mast-g"><h3>Writers</h3><div class="mg-mast-cols">' + names.map(function (n) { return '<p>' + esc(n) + '</p>'; }).join('') + '</div></div>' +
-        '<p class="mg-mast-note">Photo illustrations marked as made with AI were created for this edition. All other pictures are credited beside them.</p>' +
+        '<p class="mg-mast-note">The photographs inside the stories are credited beside them.</p>' +
       '</div>' + folio(), { key: 'masthead' }));
 
     var tiles = ed.map(function (sec) { return '<i style="background:' + esc(sec.color) + '"></i>'; }).join('');
@@ -482,7 +483,7 @@
     var k = 1 + (RATIO / r - 1) * 0.75;
     // body type: two columns on a big page, one on a small one
     var cols = !phone && pw >= 470 ? 2 : 1;
-    var fs = cols === 2 ? Math.max(12.4, Math.min(15, pw * 0.0246)) : Math.max(13.2, Math.min(16.5, pw * (phone ? 0.042 : 0.031)));
+    var fs = cols === 2 ? Math.max(12, Math.min(14.2, pw * 0.0232)) : (phone ? Math.max(13.2, Math.min(15.4, pw * 0.039)) : Math.max(12.6, Math.min(15.2, pw * 0.0282)));
     fs = Math.round(fs * 10) / 10;
     return { pw: pw, ph: Math.floor(pw / r), landscape: landscape, phone: phone, k: Math.round(k * 100) / 100, cols: cols, fs: fs, line: fs * 1.5 };
   }

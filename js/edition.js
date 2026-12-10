@@ -492,7 +492,6 @@
         '<text x="50" y="69" font-size="7" letter-spacing="1.6">2026</text>' +
       '</g></svg>';
   }
-  document.querySelectorAll('.wx-note-btn-stamp').forEach(function (st) { st.insertAdjacentHTML('afterend', postmark()); });
 
   document.querySelectorAll('[data-wx-note]').forEach(function (btn) {
     btn.addEventListener('click', function () {
