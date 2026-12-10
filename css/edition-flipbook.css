@@ -83,6 +83,39 @@
 .wx-book .mg-flow p + p { margin-top: .72em; }
 .wx-book .mg-story .mg-cols { min-height: 0; }
 
+/* paper that bends (js: paper): a sheet drawn as upright strips, each placed
+   and turned from the spine, each shaded by how it faces the light */
+.pp { position: absolute; left: 0; top: 0; width: 0; height: 0; pointer-events: none; }
+.pp-f, .pp-b { position: absolute; left: 0; top: 0; overflow: hidden; transform-origin: 0 50%;
+  -webkit-backface-visibility: hidden; backface-visibility: hidden; will-change: transform; }
+.pp-box { position: absolute; left: 0; top: 0; container-type: inline-size; transform-origin: 0 0; }
+.pp-box.is-ghost { opacity: .075; }   /* plain paper: the print on the other side shows faintly through */
+.pp-box > .mg-page { position: absolute; inset: 0; width: 100%; height: 100%; display: block; visibility: visible; }
+.pp-sh { position: absolute; inset: 0; z-index: 8; pointer-events: none; }
+.pp-b.is-plain { background-color: #f4e9d3;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='220' height='220'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .32 0 0 0 0 .25 0 0 0 0 .16 0 0 0 .075 0'/%3E%3C/filter%3E%3Crect width='220' height='220' filter='url(%23n)'/%3E%3C/svg%3E"); }
+.pp-cover { position: absolute; inset: 0; border-radius: 3px; overflow: hidden; background: #fdeed8; }
+.pp-cover img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; display: block; }
+.pp-cover::after { content: ""; position: absolute; inset: 0; pointer-events: none;
+  background: linear-gradient(90deg, rgba(8, 12, 20, .3) 0, rgba(8, 12, 20, .12) 1.2%, rgba(255, 255, 255, .16) 3%, rgba(8, 12, 20, 0) 8%); }
+
+/* the open magazine on a desktop (js: spreadTurn): left and right pages
+   either side of the spine; the sheet in the air is drawn by paper() */
+.st > .mg-page { position: absolute; top: 0; left: 0; width: var(--pw); height: 100%; display: none; cursor: pointer; }
+.st > .mg-page.is-near { display: block; visibility: hidden; }
+.st > .mg-page.is-l, .st > .mg-page.is-r { display: block; visibility: visible; z-index: 2; }
+.st > .mg-page.is-ul, .st > .mg-page.is-ur { display: block; visibility: visible; z-index: 1; }
+.st > .mg-page.is-r, .st > .mg-page.is-ur { left: var(--pw); }
+.st > .mg-page.is-hid { display: block; visibility: hidden; }
+.st-spine { position: absolute; left: var(--pw); top: 0; width: 0; height: 100%; z-index: 4; pointer-events: none; }
+.st-cast { position: absolute; top: 0; width: var(--pw); height: 100%; z-index: 3; overflow: hidden; pointer-events: none; opacity: 0; }
+.st-cast.is-l { left: 0; }
+.st-cast.is-r { left: var(--pw); }
+.st-cast i { position: absolute; left: 0; top: 0; width: 100px; height: 100%; transform-origin: 0 0; }
+.st-cast.is-r i { background: linear-gradient(90deg, rgba(24, 16, 6, .36) 0, rgba(24, 16, 6, .15) 20%, rgba(24, 16, 6, .04) 55%, rgba(24, 16, 6, 0)); }
+.st-cast.is-l i { background: linear-gradient(270deg, rgba(24, 16, 6, .36) 0, rgba(24, 16, 6, .15) 20%, rgba(24, 16, 6, .04) 55%, rgba(24, 16, 6, 0)); }
+.st.is-turning { cursor: grabbing; }
+
 /* the hit area: the whole magazine is the button */
 .wx-book-hit { position: absolute; inset: 0; z-index: 30; width: 100%; height: 100%; padding: 0; border: 0; border-radius: 3px; background: transparent; cursor: pointer; }
 .wx-book-hit:focus-visible { outline: 2px solid #fbf1df; outline-offset: 6px; }
@@ -149,7 +182,6 @@ html.fb-open, html.fb-open body { overflow: hidden; }
 .fb-x { padding: 0; width: 44px; }
 .fb-stage { position: relative; z-index: 2; display: grid; place-items: center; min-height: 0; }
 .fb-book { position: relative; transition: transform .8s cubic-bezier(.3, .7, .2, 1); }
-.fb-book .stf__wrapper { position: relative; width: 100%; height: 100%; }
 .fb-book.is-front { transform: translateX(calc(var(--pw) / -2)); }
 .fb-book.is-back { transform: translateX(calc(var(--pw) / 2)); }
 /* the open book's shadow on the desk */
@@ -657,22 +689,24 @@ html.fb-open, html.fb-open body { overflow: hidden; }
 .mg-end-tiles i { width: 4cqw; height: 4cqw; border-radius: .5cqw; }
 
 /* ==========================================================================
-   Phones: the page is the screen, and it turns the way paper does
-   (js: pageTurn). The controls float over the page and step aside once
-   you're reading; a tap in the middle of the page brings them back.
+   Phones: one page on the screen with a margin round it, the controls
+   above and below it, and it turns the way paper does (js: pageTurn):
+   tap the right half for the next page, the left half for the one before.
    ========================================================================== */
 .fb.is-phone { grid-template-rows: minmax(0, 1fr); grid-template-columns: minmax(0, 1fr); background: #0b1220; }
 .fb.is-phone::before { display: none; }
 .fb.is-phone .fb-stage { grid-row: 1; grid-column: 1; display: block; position: relative; width: 100%; height: 100%; min-width: 0; overflow: hidden; }
-.fb.is-phone .fb-shadow, .fb.is-phone .fb-nav, .fb.is-phone .fb-name, .fb.is-phone .fb-at { display: none; }
-.fb.is-phone .fb-book { position: absolute; top: 0; left: 50%; translate: -50% 0; transition: none; }
-.fb.is-phone .fb-bar { position: absolute; z-index: 6; top: 0; left: 0; right: 0; height: auto; display: flex; justify-content: flex-end;
-  padding: calc(env(safe-area-inset-top, 0px) + 10px) 12px 0; pointer-events: none; transition: transform .45s cubic-bezier(.2, .8, .2, 1), opacity .3s; }
+.fb.is-phone .fb-shadow, .fb.is-phone .fb-nav, .fb.is-phone .fb-at { display: none; }
+.fb.is-phone .fb-book { position: absolute; top: var(--pt-top, 0px); left: 50%; translate: -50% 0; transition: none; }
+.fb.is-phone .fb-bar { position: absolute; z-index: 6; top: 0; left: 0; right: 0; height: auto; display: flex; justify-content: space-between; align-items: center;
+  padding: calc(env(safe-area-inset-top, 0px) + 8px) 12px 0 18px; pointer-events: none; transition: transform .45s cubic-bezier(.2, .8, .2, 1), opacity .3s; }
 .fb.is-phone .fb-tools { pointer-events: auto; gap: 8px; }
 .fb.is-phone .fb-bar .fb-btn { width: 44px; height: 44px; padding: 0; border: 0; color: #fbf5ea;
   background: rgba(12, 20, 36, .62); -webkit-backdrop-filter: blur(14px) saturate(1.5); backdrop-filter: blur(14px) saturate(1.5);
   box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .14), 0 8px 20px -10px rgba(0, 0, 0, .6); }
 .fb.is-phone .fb-btn-t { display: none; }
+.fb.is-phone .fb-name { display: block; font-size: 15px; }
+.fb.is-phone .fb-name span { display: inline; margin-left: 7px; font-size: 10px; letter-spacing: .18em; }
 .fb.is-phone .fb-foot { position: absolute; z-index: 6; left: 0; right: 0; bottom: 0; height: auto; display: flex; justify-content: center;
   padding: 0 16px calc(env(safe-area-inset-bottom, 0px) + 12px); pointer-events: none; transition: transform .45s cubic-bezier(.2, .8, .2, 1), opacity .3s; }
 .fb.is-phone .fb-dock { pointer-events: auto; width: 100%; max-width: 330px; padding: 4px 4px 0; border-radius: 24px; background: rgba(14, 22, 40, .8); }
@@ -685,17 +719,15 @@ html.fb-open, html.fb-open body { overflow: hidden; }
 .fb.is-phone .fb-drawer .fb-btn { width: 40px; height: 40px; }
 .fb.is-phone.is-drawer .fb-bar, .fb.is-phone.is-drawer .fb-foot { opacity: 0; }
 .fb.is-phone.is-drawer .fb-bar *, .fb.is-phone.is-drawer .fb-foot * { pointer-events: none; }
-/* reading: the controls step aside */
-.fb.is-calm .fb-bar { transform: translateY(calc(-100% - 12px)); opacity: 0; }
-.fb.is-calm .fb-foot { transform: translateY(calc(100% + 12px)); opacity: 0; }
-.fb.is-calm .fb-bar *, .fb.is-calm .fb-foot * { pointer-events: none; }
 /* how to turn, under the cover until the first turn */
 .fb-how { display: none; }
-.fb.is-phone .fb-how { position: absolute; z-index: 5; left: 50%; bottom: calc(env(safe-area-inset-bottom, 0px) + 84px); display: flex; align-items: center; gap: 9px; margin: 0; padding: 10px 15px;
+.fb.is-phone .fb-how { position: absolute; z-index: 5; left: 50%; bottom: calc(env(safe-area-inset-bottom, 0px) + 104px); display: flex; align-items: center; gap: 9px; margin: 0; padding: 10px 15px;
   translate: -50% 0; border-radius: 999px; background: rgba(12, 20, 36, .72); color: #fbf5ea; white-space: nowrap; pointer-events: none;
   -webkit-backdrop-filter: blur(12px); backdrop-filter: blur(12px); font: 500 13px/1 var(--wx-sans); transition: opacity .4s, translate .5s cubic-bezier(.2, .8, .2, 1); }
 .fb.is-phone .fb-how svg { width: 18px; height: 18px; }
-.fb.is-phone.is-turned .fb-how, .fb.is-phone.is-busy .fb-how, .fb.is-phone.is-drawer .fb-how { opacity: 0; translate: -50% 8px; }
+.fb.is-phone .fb-how { animation: fb-how 7s ease both; }   /* says it once, then steps aside */
+@keyframes fb-how { 0% { opacity: 0; } 6%, 88% { opacity: 1; } 100% { opacity: 0; } }
+.fb.is-phone.is-turned .fb-how, .fb.is-phone.is-busy .fb-how, .fb.is-phone.is-drawer .fb-how { opacity: 0; translate: -50% 8px; animation: none; }
 
 /* held sideways: the page is set for a phone held upright */
 .fb-turn { display: none; }
@@ -709,30 +741,26 @@ html.fb-open, html.fb-open body { overflow: hidden; }
 }
 @keyframes fb-tilt { 0%, 30% { transform: rotate(90deg); } 60%, 100% { transform: rotate(0deg); } }
 
-/* the page turn */
-.pt { overflow: hidden; touch-action: none; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; -webkit-tap-highlight-color: transparent;
-  background: #fbf2e1; --pt-lift: 0; }
-.pt > .mg-page { position: absolute; left: 0; top: 0; width: 100%; height: 100%; display: none; }
+/* the page turn: a page with a margin round it, its edge showing the
+   leaves beneath; the turning sheet is drawn by paper() (.pt-rig) */
+.pt { overflow: visible; touch-action: none; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; -webkit-tap-highlight-color: transparent;
+  background: #fbf2e1; border-radius: 1px 3px 3px 1px;
+  box-shadow: 1px 0 0 #e6d8bd, 2px 0 0 #fbf2e1, 3px 0 0 #dccdb0, 4px .5px 0 #f6ecd8, 5px 1px 0 #d2c2a3,
+    0 30px 46px -26px rgba(0, 0, 0, .85), 0 4px 14px rgba(0, 0, 0, .35); }
+.pt > .mg-page { position: absolute; left: 0; top: 0; width: 100%; height: 100%; display: none; border-radius: inherit; }
 .pt > .mg-page.is-near { display: block; visibility: hidden; }
 .pt > .mg-page.is-cur { display: block; visibility: visible; z-index: 2; }
-.pt > .mg-page.is-turn { display: block; visibility: visible; z-index: 2; }
 .pt > .mg-page.is-under { display: block; visibility: visible; z-index: 1; }
-.pt > .mg-page::after { display: none; }
-/* the shadow the lifted sheet throws on the page coming up */
+.pt > .mg-page.is-turn { display: block; visibility: hidden; z-index: 2; }
+/* the spine: each page darkens a touch toward the binding */
+.pt .mg-page:not(.--hard)::after, .pt .pp-box > .mg-page:not(.--hard)::after { display: block; left: 0; right: auto; width: 5%;
+  background: linear-gradient(90deg, rgba(40, 26, 10, .16), rgba(40, 26, 10, .04) 45%, rgba(40, 26, 10, 0)); }
+.pt-rig { z-index: 4; clip-path: inset(-2000px -2000px -2000px -14px); }   /* it goes over the spine and out of sight */
+/* the shadow the curl throws on the page coming up */
 .pt-cast { position: absolute; inset: 0; z-index: 3; overflow: hidden; pointer-events: none; visibility: hidden; }
-.pt-cast i, .pt-flap-lit i { position: absolute; left: 0; top: 0; height: 400%; transform-origin: 0 0; }
-.pt-cast i { width: 60%; opacity: var(--pt-lift);
-  background: linear-gradient(90deg, rgba(24, 16, 6, .42) 0, rgba(24, 16, 6, .2) 9%, rgba(24, 16, 6, .06) 30%, rgba(24, 16, 6, 0) 62%); }
-/* the back of the sheet: the page mirrored across the fold, the print showing faintly through */
-.pt-flap { position: absolute; left: 0; top: 0; width: 100%; height: 100%; z-index: 4; overflow: hidden; transform-origin: 0 0; pointer-events: none; visibility: hidden; }
-.pt-flap-in, .pt-flap-paper, .pt-flap-lit { position: absolute; inset: 0; }
-.pt-flap .mg-page { position: absolute; inset: 0; width: 100%; height: 100%; }
-.pt-flap-paper { background-color: rgba(249, 239, 220, .9);
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='220' height='220'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .32 0 0 0 0 .25 0 0 0 0 .16 0 0 0 .07 0'/%3E%3C/filter%3E%3Crect width='220' height='220' filter='url(%23n)'/%3E%3C/svg%3E"); }
-.pt-flap-lit { overflow: hidden; }
-.pt-flap-lit i { width: 110%;
-  background: linear-gradient(90deg, rgba(60, 40, 16, .16) 0, rgba(255, 252, 244, .5) 2.5%, rgba(255, 252, 244, .12) 12%, rgba(255, 252, 244, 0) 26%, rgba(60, 40, 16, .05) 70%, rgba(60, 40, 16, .14) 100%); }
-.pt.is-turning > .mg-page.is-turn { will-change: clip-path; }
+.pt.is-turning .pt-cast { visibility: visible; }
+.pt-cast i { position: absolute; left: 0; top: 0; width: 100px; height: 100%; transform-origin: 0 0;
+  background: linear-gradient(90deg, rgba(24, 16, 6, .34) 0, rgba(24, 16, 6, .16) 22%, rgba(24, 16, 6, .05) 55%, rgba(24, 16, 6, 0) 100%); }
 
 /* phone pages: the type is set for a phone (--k and --fb-fs from js) */
 .fb.is-phone .mg-cover { background: #fdeed8; }

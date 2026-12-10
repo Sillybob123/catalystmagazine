@@ -4,8 +4,9 @@
 
    The hero cover opens on hover (CSS); a click on it, or on "Flip
    through the magazine", opens a full-screen reader whose pages turn
-   like paper (StPageFlip 2.0.7, MIT, js/vendor/page-flip.browser.js,
-   loaded on first use).
+   like paper: each turning sheet is drawn as strips that bend and catch
+   the light (paper()); a spread on desktops (spreadTurn), one page at a
+   time on phones and narrow windows (pageTurn).
 
    The pages come from the edition page's own markup (sections, story
    cards, the editors' letter and notes) plus the full text of every
@@ -35,7 +36,6 @@
   var book = document.querySelector('[data-wx-book]');
   if (!hits.length) return;
 
-  var LIB = '/js/vendor/page-flip.browser.js?v=2.0.7';
   var DATA = '/edition-art/winter/2027/magazine.json?v=3';
   var RATIO = 3584 / 4800;                  // the printed page: the cover's own proportions
   var REDUCED = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -45,19 +45,7 @@
   var FONTS = ['400 16px "Source Serif Pro"', 'italic 400 16px "Source Serif Pro"', '600 16px "Source Serif Pro"', 'italic 600 16px "Source Serif Pro"',
     '400 16px Poppins', '500 16px Poppins', '600 16px Poppins', '700 16px Poppins', '600 16px Oswald', '400 16px "Mrs Saint Delafield"'];
 
-  var libPromise = null, dataPromise = null;
-  function loadLib() {
-    if (window.St && window.St.PageFlip) return Promise.resolve();
-    if (libPromise) return libPromise;
-    libPromise = new Promise(function (resolve, reject) {
-      var s = document.createElement('script');
-      s.src = LIB; s.async = true;
-      s.onload = function () { resolve(); };
-      s.onerror = function () { libPromise = null; reject(new Error('page-flip failed to load')); };
-      document.head.appendChild(s);
-    });
-    return libPromise;
-  }
+  var dataPromise = null;
   function loadData() {
     if (!dataPromise) {
       dataPromise = fetch(DATA, { credentials: 'same-origin' })
@@ -71,7 +59,110 @@
     var all = Promise.all(FONTS.map(function (f) { return document.fonts.load(f).catch(function () {}); }));
     return Promise.race([all, new Promise(function (r) { setTimeout(r, 2500); })]);
   }
-  function warm() { if (!phoneMode()) loadLib().catch(function () {}); loadData(); }
+  function warm() { loadData(); }
+
+  /* ---------- paper that bends ----------
+     A sheet drawn as upright strips, each turned on its own, so a page curves
+     as it turns the way paper does instead of swinging like a board. pose()
+     takes the strips as runs of the sheet, [u0, u1] measured from the spine,
+     each with an angle (0: lying flat as a right-hand page, -180: turned
+     over); the runs can change every frame, so the strips crowd where the
+     paper curves. Every strip is placed from the spine (the host's left edge,
+     mid-height) with one perspective, centred at cx, and shaded by how it
+     faces the light, with a sheen where it catches it.
+     o: width, height, faces (most strips), front (node printed on the front),
+     back (node printed on the back, or none for plain paper; ghost: the front
+     showing faintly through), persp (px), cx (px). */
+  function paper(host, o) {
+    var W = o.width, H = o.height, N = o.faces, P = o.persp || 2400, CX = o.cx || 0, OV = 2;
+    var wrap = document.createElement('div');
+    wrap.className = 'pp' + (o.cls ? ' ' + o.cls : '');
+    wrap.setAttribute('aria-hidden', 'true');
+    function copy(src) {
+      var c = src.cloneNode(true);
+      c.classList.remove('is-cur', 'is-near', 'is-turn', 'is-under', 'is-l', 'is-r', 'is-ul', 'is-ur', 'is-hid');
+      c.removeAttribute('data-k');
+      c.removeAttribute('style');
+      [c].concat([].slice.call(c.querySelectorAll('[id]'))).forEach(function (m) { m.removeAttribute('id'); });
+      c.querySelectorAll('img').forEach(function (im) { im.loading = 'eager'; im.decoding = 'sync'; });
+      return c;
+    }
+    function face(src, cls, ghost) {
+      var el = document.createElement('div');
+      el.className = cls;
+      el.style.height = H + 'px';
+      var box = null;
+      if (src) {
+        box = document.createElement('div');
+        box.className = 'pp-box' + (ghost ? ' is-ghost' : '');
+        box.style.width = W + 'px'; box.style.height = H + 'px';
+        box.appendChild(copy(src));
+        el.appendChild(box);
+      }
+      var sh = document.createElement('i');
+      sh.className = 'pp-sh';
+      el.appendChild(sh);
+      return { el: el, box: box, sh: sh };
+    }
+    var S = [];
+    for (var i = 0; i < N; i++) {
+      var f = face(o.front, 'pp-f');
+      var b = o.back ? face(o.back, 'pp-b') : face(o.ghost ? o.front : null, 'pp-b is-plain', true);
+      wrap.appendChild(f.el); wrap.appendChild(b.el);
+      S.push({ f: f, b: b, w: -1, on: true });
+    }
+    host.appendChild(wrap);
+    // light from the front and a little to the left; the sheen is where a
+    // strip turns the light straight up at the reader
+    var LX = -0.35, LZ = 0.937, HX = -0.178, HZ = 0.984, FLAT = Math.pow(HZ, 60);
+    function shade(a, back) {
+      var r = a * Math.PI / 180, nx = Math.sin(r), nz = Math.cos(r);
+      if (back) { nx = -nx; nz = -nz; }
+      var v = Math.min(0.62, Math.max(0, (1 - Math.max(0, nx * LX + nz * LZ) / LZ) * 0.7));
+      var sp = Math.pow(Math.max(0, nx * HX + nz * HZ), 60) - FLAT;
+      return sp > 0 ? v - sp * 0.34 : v;
+    }
+    var C = function (v) { return v >= 0 ? 'rgba(18,12,4,' + Math.min(0.8, v).toFixed(3) + ')' : 'rgba(255,251,242,' + Math.min(0.5, -v).toFixed(3) + ')'; };
+    var px = function (v) { return v.toFixed(2) + 'px'; };
+    return {
+      el: wrap,
+      // R: [{ u0, u1, a, e0, e1 }] from the spine out; e0/e1: extra shade at each end.
+      // Returns how far right the sheet reaches on screen (and sets .near, how far left).
+      pose: function (R) {
+        var n = Math.min(R.length, N), x = 0, z = 0, far = 0, near = 0;
+        for (var j = 0; j < N; j++) {
+          var s = S[j];
+          if (j >= n) { if (s.on) { s.f.el.style.display = s.b.el.style.display = 'none'; s.on = false; } continue; }
+          if (!s.on) { s.f.el.style.display = s.b.el.style.display = ''; s.on = true; }
+          var r = R[j], w = r.u1 - r.u0, a = r.a;
+          if (Math.abs(s.w - w) > 0.04) { s.f.el.style.width = s.b.el.style.width = px(w + OV); s.w = w; }
+          if (s.f.box) s.f.box.style.transform = 'translateX(' + px(-r.u0) + ')';
+          if (s.b.box) s.b.box.style.transform = o.back ? 'translateX(' + px(r.u1 - W) + ')' : 'translateX(' + px(r.u1) + ') scaleX(-1)';
+          var t = 'translateX(' + px(CX) + ') perspective(' + P + 'px) translate3d(' + px(x - CX) + ',0,' + px(z) + ') rotateY(' + a.toFixed(2) + 'deg)';
+          s.f.el.style.transform = t;
+          s.b.el.style.transform = t + ' translateX(' + px(w / 2) + ') rotateY(180deg) translateX(' + px(-w / 2) + ')';
+          // the shade at each end comes from the angle there, the mean of the strips that meet,
+          // so it runs on smoothly into the next strip and the curve shows no steps
+          var aL = j ? (R[j - 1].a + a) / 2 : a, aR = j + 1 < n ? (a + R[j + 1].a) / 2 : a, e0 = r.e0 || 0, e1 = r.e1 || 0;
+          s.f.sh.style.background = 'linear-gradient(90deg,' + C(shade(aL, false) + e0) + ',' + C(shade(aR, false) + e1) + ')';
+          s.b.sh.style.background = 'linear-gradient(270deg,' + C(shade(aL, true) + e0) + ',' + C(shade(aR, true) + e1) + ')';
+          var rad = a * Math.PI / 180;
+          x += w * Math.cos(rad); z -= w * Math.sin(rad);
+          var sx = CX + (x - CX) * P / Math.max(1, P - z);
+          if (sx > far) far = sx;
+          if (sx < near) near = sx;
+        }
+        this.near = near;
+        return far;
+      },
+      // n equal strips at the angles A
+      strips: function (A) {
+        var w = W / A.length;
+        return this.pose(A.map(function (a, i) { return { u0: i * w, u1: (i + 1) * w, a: a }; }));
+      },
+      remove: function () { if (wrap.parentNode) wrap.parentNode.removeChild(wrap); }
+    };
+  }
 
   // on arrival the magazine lies open at a story. It closes itself sheet by
   // sheet, the cover coming down last as the magazine settles into place, and
@@ -117,7 +208,28 @@
     var plan = [{ s: sheets[0], at: 900, dur: 1000, z: 11 }, { s: sheets[1], at: 2100, dur: 1000, z: 12 }, { s: sheets[2], at: 3250, dur: 1150, z: 13, cover: true }];
     book.classList.add('is-turning');
     plan.forEach(function (p, i) { set(p.s, -180, 13 - i); });
+    // each sheet turns as paper: cut into strips that bend (see paper()). Its
+    // fore-edge leads as it lifts and trails as it falls; the cover is stiffer.
+    function rig(p) {
+      var W = book.offsetWidth, H = book.offsetHeight, front = p.s.f.firstElementChild;
+      if (p.cover) {
+        front = document.createElement('div');
+        front.className = 'pp-cover';
+        var art = p.s.f.querySelector('img');
+        if (art) front.appendChild(art.cloneNode(true));
+      }
+      var r = paper(book, { width: W, height: H, faces: W > 300 ? 16 : 13, front: front, back: p.s.b.firstElementChild, persp: 2400 });
+      r.el.style.zIndex = 20;
+      r.el.style.visibility = 'hidden';
+      return r;
+    }
+    function bend(p, k) {
+      var a = -180 + 180 * ease(k), B = (p.cover ? 15 : 34) * Math.sin(2 * Math.PI * k), A = [], n = p.n;
+      for (var i = 0; i < n; i++) A.push(Math.max(-180, Math.min(0, a + B * Math.pow((i + 0.5) / n, 1.4))));
+      return A;
+    }
     function run() {
+      plan.forEach(function (p) { p.r = rig(p); p.n = p.r.el.querySelectorAll('.pp-f').length; });
       var t0 = 0;
       raf = requestAnimationFrame(function tick(now) {
         if (!t0) t0 = now;
@@ -127,9 +239,13 @@
           if (k <= 0) { busy = true; return; }
           // the magazine moves into its place as the cover comes down
           if (p.cover && !p.started && k > 0.3) { p.started = true; book.classList.remove('is-pose'); }
-          if (k >= 1) { if (!p.landed) { p.landed = true; set(p.s, 0, p.z); } return; }
+          if (k >= 1) {
+            if (!p.landed) { p.landed = true; p.r.remove(); p.s.f.style.visibility = p.s.b.style.visibility = ''; set(p.s, 0, p.z); }
+            return;
+          }
           busy = true;
-          set(p.s, -180 + 180 * ease(k), 20);
+          if (!p.going) { p.going = true; p.r.el.style.visibility = ''; p.s.f.style.visibility = p.s.b.style.visibility = 'hidden'; }
+          p.r.strips(bend(p, k));
         });
         if (busy) { raf = requestAnimationFrame(tick); return; }
         rest();
@@ -217,8 +333,8 @@
     t.innerHTML = html.trim();
     return t.content.firstElementChild;
   }
-  // StPageFlip rewrites each page's style attribute as it draws, so the
-  // section colour lives on an inner layer
+  // the section colour lives on an inner layer, so a page's own style
+  // attribute stays free
   function page(cls, inner, opts) {
     opts = opts || {};
     var n = el('<div class="mg-page ' + cls + '"' + (opts.hard ? ' data-density="hard"' : '') + '><div class="mg-in"' + (opts.color ? ' style="--sec:' + esc(opts.color) + '"' : '') + '>' + inner + '</div></div>');
@@ -636,17 +752,33 @@
   var flyFor = null, flyT = 0, hoverT = 0, startPage = -1, startKey = '';
   var flip = null, current = 0, total = 0, opened = false, layout = null, resizeT = 0, ED = null, PAGES = [], MAST = 0;
 
+  // the phone's safe areas (notch, home bar), read from css
+  function safeInsets() {
+    var p = document.createElement('div');
+    p.style.cssText = 'position:fixed;visibility:hidden;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)';
+    document.body.appendChild(p);
+    var cs = getComputedStyle(p), r = { t: parseFloat(cs.paddingTop) || 0, b: parseFloat(cs.paddingBottom) || 0 };
+    p.remove();
+    return r;
+  }
   function sizes() {
     var W = window.innerWidth, H = window.innerHeight;
     if (phoneMode()) {
-      // phones: the page is the screen (the controls float over it and step
-      // aside while you read), set in type made for a phone
-      // held sideways, a phone shows "turn it upright" (css) over a page set for upright
+      // phones: one page with a margin round it, like a magazine held in the
+      // hand, the controls above and below it; type set for a phone.
+      // Held sideways, a phone shows "turn it upright" (css) over a page set for upright
       var side = W > H && H < 520;
       if (side) { W = Math.min(430, Math.round(H * 0.6) + 200); H = Math.round(W / 0.56); }
-      var ppw = Math.min(W, 620), pk = Math.max(1.2, Math.min(1.6, 15 / (ppw * 0.027)));
-      var pfs = Math.round(Math.max(15.2, Math.min(17, ppw * 0.0418)) * 10) / 10;
-      return { pw: ppw, ph: H, landscape: false, phone: true, sideways: side, k: Math.round(pk * 100) / 100, cols: 1, fs: pfs, line: pfs * 1.55 };
+      var inset = safeInsets();
+      var top = inset.t + 62, bottom = inset.b + 90, room = Math.max(300, H - top - bottom);
+      var ppw = Math.min(W - 28, 560), pph = room;
+      // between a tall phone page (0.56) and print
+      if (ppw / pph < 0.56) pph = Math.floor(ppw / 0.56);
+      if (ppw / pph > RATIO) ppw = Math.floor(pph * RATIO);
+      ppw = Math.floor(ppw);
+      var pk = Math.max(1.2, Math.min(1.6, 15 / (ppw * 0.027)));
+      var pfs = Math.round(Math.max(15, Math.min(17, ppw * 0.0418)) * 10) / 10;
+      return { pw: ppw, ph: pph, top: Math.round(top + (room - pph) / 2), band: top, room: room, landscape: false, phone: true, sideways: side, k: Math.round(pk * 100) / 100, cols: 1, fs: pfs, line: pfs * 1.55 };
     }
     var phone = false;
     var barH = phone ? 56 : 64, footH = phone ? 72 : 78;   // the foot holds the section dock
@@ -687,7 +819,7 @@
       '</div>' +
       '<div class="fb-stage"><div class="fb-shadow" aria-hidden="true"></div><div class="fb-book"></div><p class="fb-loading" hidden>Setting the pages&hellip;</p></div>' +
       '<p class="fb-turn" role="status"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="7" y="2.5" width="10" height="19" rx="2.2"/><path d="M11 18.5h2"/></svg>Turn your phone upright to read the magazine</p>' +
-      '<p class="fb-how" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M19 12H5M11 6l-6 6 6 6"/></svg>Swipe to turn the page</p>' +
+      '<p class="fb-how" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M19 12H5M11 6l-6 6 6 6"/></svg>Tap or swipe to turn the page</p>' +
       '<div class="fb-foot"><div class="fb-fly" id="fb-fly" hidden></div><nav class="fb-dock" aria-label="Sections of the issue"></nav></div>' +
       '<p class="fb-toast" role="status" aria-live="polite"></p>' +
       '<button type="button" class="fb-nav fb-prev" aria-label="Previous page"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></button>' +
@@ -1009,17 +1141,9 @@
     }
   }
 
-  // StPageFlip's draw loop never stops on its own: run it only while this
-  // instance is the live one and the reader is open
   function retire(inst) {
     if (!inst) return;
     try { inst.destroy(); } catch (e) {}
-  }
-  function gate(inst) {
-    var R = inst.getRender && inst.getRender();
-    if (!R || !R.render) return;
-    var draw = R.render.bind(R);
-    R.render = function (t) { if (inst === flip && dlg && dlg.open) draw(t); };
   }
 
   // where the reader is, in words that survive re-setting the text
@@ -1063,6 +1187,7 @@
     bookEl.style.setProperty('--pw', pw + 'px');
     dlg.style.setProperty('--ph', ph + 'px');
     dlg.style.setProperty('--pwpx', pw + 'px');
+    if (layout.phone) dlg.style.setProperty('--pt-top', layout.top + 'px');
 
     var big = pw * (window.devicePixelRatio || 1) > 900;
     ED = readEdition();
@@ -1072,27 +1197,15 @@
     PAGES.forEach(function (p) { bookEl.appendChild(p); });
 
     var start = startKey ? findPage(startKey, startAt) : (startAt || 0);
-    if (layout.phone) {
+    if (layout.landscape) {
+      flip = spreadTurn(bookEl, { width: pw, height: ph, startPage: Math.max(0, Math.min(start, total - 1)), reduced: REDUCED });
+      flip.loadFromHTML(PAGES);
+      flip.on('flip', function (e) { current = e.data; dlg.classList.add('is-used'); update(); });
+    } else {
+      // phones, and windows too narrow for a spread: one page at a time
       flip = pageTurn(bookEl, { width: pw, height: ph, startPage: Math.max(0, Math.min(start, total - 1)), reduced: REDUCED });
       flip.loadFromHTML(PAGES);
-      // reading: the controls step aside once a page is turned; a tap in the middle brings them back
-      flip.on('tap', function () { closeFly(true); dlg.classList.toggle('is-calm'); });
-      flip.on('changeState', function (e) { if (e.data === 'user_fold') dlg.classList.add('is-turned'); });
-      flip.on('flip', function (e) { current = e.data; dlg.classList.add('is-used'); if (current > 1) dlg.classList.add('is-calm'); else dlg.classList.remove('is-calm'); update(); });
-    } else {
-      flip = new window.St.PageFlip(bookEl, {
-        width: pw, height: ph, size: 'fixed',
-        minWidth: Math.floor(pw * 0.75), maxWidth: pw, minHeight: Math.floor(ph * 0.75), maxHeight: ph,
-        showCover: true, usePortrait: true, autoSize: false,
-        drawShadow: true, maxShadowOpacity: 0.55,
-        flippingTime: REDUCED ? 350 : 1100,
-        mobileScrollSupport: false, swipeDistance: 24,
-        showPageCorners: true, clickEventForward: true,
-        startPage: Math.max(0, Math.min(start, total - 1)),
-        startZIndex: 1
-      });
-      gate(flip);
-      flip.loadFromHTML(PAGES);
+      flip.on('changeState', function (e) { if (e.data === 'user_fold') { dlg.classList.add('is-turned'); closeFly(true); } });
       flip.on('flip', function (e) { current = e.data; dlg.classList.add('is-used'); update(); });
     }
     flip.on('changeState', function (e) { if (e.data === 'user_fold') closeFly(); });
@@ -1120,6 +1233,9 @@
     }
     prevBtn.disabled = current <= 0;
     nextBtn.disabled = current >= total - 1;
+    // a button that just went out of use hands the keyboard to the other one
+    if (document.activeElement === nextBtn && nextBtn.disabled) prevBtn.focus({ preventScroll: true });
+    else if (document.activeElement === prevBtn && prevBtn.disabled) nextBtn.focus({ preventScroll: true });
     var label, lo = current, hi = current;
     if (front) label = 'Cover';
     else if (back) label = 'Back cover';
@@ -1205,15 +1321,13 @@
   document.addEventListener('keydown', function (e) { if (e.key === 'Tab' || e.key === 'Enter' || e.key === ' ') byKeys = true; }, true);
   document.addEventListener('pointerdown', function () { byKeys = false; }, true);
   function open() {
-    var lib = phoneMode() ? Promise.resolve() : loadLib();
-    lib.then(function () {
+    Promise.resolve().then(function () {
       if (!dlg) buildDialog();
       lastFocus = document.activeElement;
       document.documentElement.classList.add('fb-open');
       if (dlg.showModal) dlg.showModal(); else dlg.setAttribute('open', '');
       // focus goes in for screen readers; the ring shows only for people using the keyboard
       dlg.querySelector('.fb-x').focus({ preventScroll: true, focusVisible: byKeys });
-      dlg.classList.remove('is-calm');
       var first = !opened, s = sizes();
       var need = !flip || !layout || s.phone !== layout.phone || s.pw !== layout.pw || s.ph !== layout.ph || s.landscape !== layout.landscape || s.cols !== layout.cols;
       opened = true;
@@ -1237,7 +1351,7 @@
       });
     }).catch(function (e) {
       if (window.console) console.error('flipbook:', e);
-      // the library could not load: send the reader to the contents instead
+      // the reader could not be set: send the reader to the contents instead
       if (dlg && dlg.open) close();
       var s = document.getElementById('stories');
       if (s) s.scrollIntoView({ behavior: REDUCED ? 'auto' : 'smooth' });
@@ -1250,29 +1364,248 @@
   }
 
 
+  /* ---------- desktops: the open magazine ----------
+     A left and a right page either side of the spine. A page turns as paper
+     (see paper()): it lifts from its fore-edge, bows as it rises over the
+     spine and settles on the other side, the pages beneath catching its
+     shadow. Click a page to turn it; drag it by its edge and it follows the
+     pointer; flick it. Near a fore-edge the page lifts a little to say it
+     turns. The covers are stiff. */
+  function spreadTurn(root, o) {
+    var W = o.width, H = o.height, pages = [], cur = 0, ev = {}, T = null, raf = 0, start = null, eatClick = false, dead = false, N = 18;
+    root.classList.add('st');
+    root.insertAdjacentHTML('beforeend',
+      '<div class="st-cast is-l" aria-hidden="true"><i></i></div><div class="st-cast is-r" aria-hidden="true"><i></i></div><div class="st-spine" aria-hidden="true"></div>');
+    var castL = root.querySelector('.st-cast.is-l'), castR = root.querySelector('.st-cast.is-r'), spine = root.querySelector('.st-spine');
+    function emit(n, d) { (ev[n] || []).forEach(function (f) { f({ data: d }); }); }
+    function clamp(n) { return Math.max(0, Math.min(n, pages.length - 1)); }
+    // the spread a page is on: its left and right pages (-1: none)
+    function spread(n) { var l = n % 2 ? n : n - 1; return { l: l, r: l + 1 < pages.length ? l + 1 : -1 }; }
+    function pg(i) { return i >= 0 && i < pages.length ? pages[i] : null; }
+    function stiff(i) { var p = pg(i); return !!(p && p.getAttribute('data-density') === 'hard'); }
+    var ROLES = ['is-l', 'is-r', 'is-ul', 'is-ur', 'is-hid', 'is-near'];
+    function paint() {
+      var S = spread(cur);
+      pages.forEach(function (p, i) {
+        ROLES.forEach(function (c) { p.classList.remove(c); });
+        if (i === S.l) p.classList.add('is-l');
+        else if (i === S.r) p.classList.add('is-r');
+        // the pages close by are laid out (hidden) so their pictures are ready
+        else if (Math.abs(i - cur) <= 4) p.classList.add('is-near');
+      });
+    }
+    function role(i, c) { var p = pg(i); if (p) { p.classList.remove('is-near'); p.classList.add(c); } }
+    function setup(to) {
+      var A = spread(cur), B = spread(to);
+      if (B.l === A.l) return false;
+      var fwd = B.l > A.l, front = fwd ? A.r : B.r, back = fwd ? B.l : A.l;
+      if (!pg(front)) return false;
+      paint();
+      T = { to: to, fwd: fwd, p: fwd ? 0 : 1, hard: stiff(front) || stiff(back) };
+      T.rig = paper(spine, { width: W, height: H, faces: N, front: pg(front), back: pg(back), persp: 2600, cls: 'st-rig' });
+      // the sheet in the air is drawn by the rig; the page it uncovers waits beneath
+      if (fwd) { role(A.r, 'is-hid'); role(B.r, 'is-ur'); } else { role(A.l, 'is-hid'); role(B.l, 'is-ul'); }
+      root.classList.add('is-turning');
+      draw(T.p);
+      return true;
+    }
+    // p: 0 lying on the right, 1 lying on the left. The fore-edge leads as the
+    // sheet lifts and trails as it comes down; a cover hardly bends.
+    function draw(p) {
+      p = Math.max(0, Math.min(1, p));
+      T.p = p;
+      var a = -180 * p, amp = (T.hard ? 8 : 38) * Math.sin(2 * Math.PI * p), A = [];
+      for (var i = 0; i < N; i++) A.push(Math.max(-180, Math.min(0, a - amp * Math.pow((i + 0.5) / N, 1.5))));
+      var far = T.rig.strips(A), near = T.rig.near, lift = Math.sin(Math.PI * p), sw = 24 + W * 0.34 * lift;
+      // the pages beneath catch its shadow: the right one while it rises, the left as it comes down
+      castR.firstChild.style.transform = 'translateX(' + far.toFixed(1) + 'px) scaleX(' + (sw / 100).toFixed(3) + ')';
+      castR.style.opacity = (Math.min(1, lift * 1.6) * Math.min(1, 2.4 * (1 - p))).toFixed(3);
+      castL.firstChild.style.transform = 'translateX(' + (W + near - sw).toFixed(1) + 'px) scaleX(' + (sw / 100).toFixed(3) + ')';
+      castL.style.opacity = (Math.min(1, lift * 1.6) * Math.min(1, 2.4 * p)).toFixed(3);
+    }
+    function end(done) {
+      var t = T; T = null;
+      cancelAnimationFrame(raf); raf = 0;
+      t.rig.remove();
+      root.classList.remove('is-turning');
+      castL.style.opacity = castR.style.opacity = '0';
+      if (done) cur = t.to;
+      paint();
+      if (done) emit('flip', cur);
+      emit('changeState', 'read');
+    }
+    // after: true/false ends the turn (done or not); a function is called instead
+    function run(toP, ms, after, both) {
+      var p0 = T.p, t0 = 0;
+      var ease = function (x) { return both ? (1 - Math.cos(Math.PI * x)) / 2 : 1 - Math.pow(1 - x, 3); };
+      cancelAnimationFrame(raf);
+      raf = requestAnimationFrame(function step(now) {
+        if (!T || dead) return;
+        if (!t0) t0 = now;
+        var k = Math.min(1, (now - t0) / ms);
+        draw(p0 + (toP - p0) * ease(k));
+        if (k < 1) { raf = requestAnimationFrame(step); return; }
+        raf = 0;
+        if (typeof after === 'function') after(); else end(after);
+      });
+    }
+    function animTo(n) {
+      if (dead) return;
+      n = clamp(n);
+      var S = spread(cur), Bn = spread(n);
+      if (T && T.hover && spread(T.to).l === Bn.l) { T.hover = false; T.to = n; }   // the lifted page carries on over
+      else if (T) end(!!T.anim);
+      S = spread(cur);
+      if (Bn.l === S.l) return;
+      if (o.reduced) { cur = n; paint(); emit('flip', cur); return; }
+      if (!T && !setup(n)) return;
+      T.anim = true;
+      emit('changeState', 'flipping');
+      run(T.fwd ? 1 : 0, Math.round(900 * (T.fwd ? 1 - T.p : T.p) + 60), true, true);
+    }
+    function next() { var S = spread(cur); if (S.r >= 0 && S.r + 1 < pages.length) animTo(S.r + 1); }
+    function prev() { var S = spread(cur); if (S.l >= 0) animTo(S.l - 1); }
+
+    /* the pointer */
+    var interactive = function (t) { return t && t.closest && t.closest('a, button, input, [data-go]'); };
+    function rel(e) { var r = root.getBoundingClientRect(); return { x: (e.clientX - r.left) / (r.width / 2) - 1, y: (e.clientY - r.top) / r.height }; }
+    // near a fore-edge the page lifts a little
+    function hover(e) {
+      if (T && !T.hover) return;                    // a turn is under way
+      var r = rel(e), S = spread(cur), to = -1;
+      if (r.y > 0 && r.y < 1) {
+        if (r.x > 0.93 && r.x < 1.01 && S.r >= 0 && S.r + 1 < pages.length) to = S.r + 1;
+        else if (r.x < -0.93 && r.x > -1.01 && S.l >= 0) to = S.l - 1;
+      }
+      if (T) {
+        if (to >= 0 && spread(T.to).l === spread(to).l) {
+          if (T.hover === 'off') { T.hover = true; run(T.fwd ? 0.055 : 0.945, 220, function () {}, false); }
+          return;
+        }
+        var t = T;
+        if (to >= 0) end(false);                      // another page wants lifting
+        else { if (t.hover !== 'off') { t.hover = 'off'; run(t.fwd ? 0 : 1, 260, function () { if (T === t) end(false); }, false); } return; }
+      }
+      if (to < 0 || o.reduced) return;
+      if (!setup(to)) return;
+      T.hover = true;
+      run(T.fwd ? 0.055 : 0.945, 320, function () {}, false);
+    }
+    function down(e) {
+      if (dead || (e.pointerType === 'mouse' && e.button !== 0)) return;
+      if (T && T.anim) end(true);
+      var r = rel(e);
+      start = { x0: r.x, cx: e.clientX, cy: e.clientY, t: Date.now(), id: e.pointerId, moved: false, drag: false, track: [] };
+    }
+    function move(e) {
+      if (!start) { if (e.pointerType === 'mouse') hover(e); return; }
+      if (e.pointerId !== start.id) return;
+      var dx = e.clientX - start.cx, dy = e.clientY - start.cy;
+      if (!start.drag) {
+        if (Math.abs(dx) < 6 || Math.abs(dx) < Math.abs(dy)) { if (Math.abs(dy) > 10) start.moved = true; return; }
+        var S = spread(cur), to = start.x0 > 0 && dx < 0 ? S.r + 1 : start.x0 < 0 && dx > 0 ? S.l - 1 : -1;
+        if (to < 0 || to >= pages.length || (dx < 0 ? S.r < 0 : S.l < 0)) { start.moved = true; return; }
+        if (T && !(T.hover && spread(T.to).l === spread(to).l)) end(false);
+        if (T) { T.hover = false; cancelAnimationFrame(raf); raf = 0; }
+        else if (!setup(to)) { start.moved = true; return; }
+        start.drag = start.moved = true;
+        emit('changeState', 'user_fold');
+        try { root.setPointerCapture(e.pointerId); } catch (err) {}
+      }
+      e.preventDefault();
+      var x = rel(e).x, p;
+      if (T.fwd) p = Math.max(T.p > 0.2 ? 0 : 0.055, (start.x0 - x) / (start.x0 + 1));
+      else p = Math.min(T.p < 0.8 ? 1 : 0.945, 1 - (x - start.x0) / (1 - start.x0));
+      draw(p);
+      start.track.push({ x: e.clientX, t: e.timeStamp || Date.now() });
+      if (start.track.length > 6) start.track.shift();
+    }
+    function up(e) {
+      if (!start || e.pointerId !== start.id) return;
+      var s = start; start = null;
+      if (!s.drag) {
+        // a click on a page turns it
+        if (s.moved || Date.now() - s.t > 600 || interactive(e.target)) return;
+        var r = rel(e);
+        if (r.y < 0 || r.y > 1) return;
+        emit('changeState', 'user_fold');
+        if (r.x > 0) next(); else prev();
+        return;
+      }
+      eatClick = true; setTimeout(function () { eatClick = false; }, 60);
+      var v = 0, tr = s.track;
+      if (tr.length > 1) { var a = tr[0], b = tr[tr.length - 1]; v = (b.x - a.x) / Math.max(1, b.t - a.t); }
+      var done = T.fwd ? T.p : 1 - T.p, flick = T.fwd ? -v : v;
+      var go = flick > 0.35 || (done > 0.35 && flick > -0.2);
+      var toP = go === T.fwd ? 1 : 0;
+      T.anim = go;
+      emit('changeState', 'flipping');
+      run(toP, Math.max(240, Math.min(820, Math.abs(toP - T.p) * 1000)), go, false);
+    }
+    function cancel(e) { if (start && e.pointerId === start.id) { start = null; if (T && !T.anim) run(T.fwd ? 0 : 1, 260, false, false); } }
+    function leave(e) { if (!start && e.pointerType === 'mouse' && T && T.hover === true) hover({ clientX: -1e5, clientY: -1e5 }); }
+    function click(e) { if (eatClick) { e.preventDefault(); e.stopPropagation(); } }
+    root.addEventListener('pointerdown', down);
+    root.addEventListener('pointermove', move);
+    root.addEventListener('pointerup', up);
+    root.addEventListener('pointercancel', cancel);
+    root.addEventListener('pointerleave', leave);
+    root.addEventListener('click', click, true);
+
+    var api = {
+      on: function (n, f) { (ev[n] = ev[n] || []).push(f); return api; },
+      loadFromHTML: function (list) {
+        pages = list;
+        // which side each page lies on: the cover on the right, then spreads
+        pages.forEach(function (p, i) {
+          p.classList.add(i % 2 ? '--left' : '--right');
+          if (p.getAttribute('data-density') === 'hard') p.classList.add('--hard');
+        });
+        cur = clamp(o.startPage || 0); paint();
+      },
+      getCurrentPageIndex: function () { return cur; },
+      getOrientation: function () { return 'landscape'; },
+      flipNext: next,
+      flipPrev: prev,
+      flip: function (n) { animTo(n); },
+      turnToPage: function (n) { if (T) end(false); cur = clamp(n); paint(); emit('flip', cur); },
+      destroy: function () {
+        dead = true; cancelAnimationFrame(raf);
+        if (T) { T.rig.remove(); T = null; }
+        root.removeEventListener('pointerdown', down);
+        root.removeEventListener('pointermove', move);
+        root.removeEventListener('pointerup', up);
+        root.removeEventListener('pointercancel', cancel);
+        root.removeEventListener('pointerleave', leave);
+        root.removeEventListener('click', click, true);
+      }
+    };
+    return api;
+  }
+
   /* ---------- phones: the page turn ----------
-     On a phone the page is the whole screen, and it turns the way paper does:
-     the corner you pull comes over and shows the back of the sheet (the print
-     faintly through it), the page beneath catches its shadow, and the page
-     goes all the way over. Drag it (it follows the finger), flick it, or tap
-     the right or left edge. It takes the same pages as the book on a desktop
-     and answers the same calls StPageFlip does, so the contents, dock, list
-     and share link work unchanged. */
+     On a phone one page sits on the screen with a margin round it, and it
+     turns the way paper does: it rolls up from its edge over a curl that
+     follows the finger, the light catching the curve, the back of the sheet
+     coming over with the print faintly through it, its shadow falling on
+     the page beneath, and it goes all the way over. Tap the right half for
+     the next page and the left half for the one before, or drag or flick it.
+     It takes the same pages and answers the same calls as the spread on a
+     desktop, so the contents, dock, list and share link work unchanged. */
   function phoneMode() {
     var W = window.innerWidth, H = window.innerHeight;
     return W < 700 || (H < 520 && !!window.matchMedia && window.matchMedia('(pointer: coarse)').matches);
   }
   function pageTurn(root, o) {
     var W = o.width, H = o.height, pages = [], cur = 0, ev = {}, T = null, raf = 0, start = null, eatClick = false, dead = false;
+    var R0 = W * 0.15, ARC = 14;
     root.classList.add('pt');
-    root.insertAdjacentHTML('beforeend',
-      '<div class="pt-cast" aria-hidden="true"><i></i></div>' +
-      '<div class="pt-flap" aria-hidden="true"><div class="pt-flap-in"></div><div class="pt-flap-paper"></div><div class="pt-flap-lit"><i></i></div></div>');
+    root.insertAdjacentHTML('beforeend', '<div class="pt-cast" aria-hidden="true"><i></i></div>');
     var cast = root.querySelector('.pt-cast'), castI = cast.firstChild;
-    var flap = root.querySelector('.pt-flap'), flapIn = flap.firstChild, flapLit = flap.lastChild.firstChild;
 
     function emit(n, d) { (ev[n] || []).forEach(function (f) { f({ data: d }); }); }
     function clamp(n) { return Math.max(0, Math.min(n, pages.length - 1)); }
+    var spare = null, spareT = 0;
     function paint() {
       pages.forEach(function (p, i) {
         var d = i - cur;
@@ -1280,96 +1613,85 @@
         // the pages either side are laid out (hidden) so their pictures are ready
         p.classList.toggle('is-near', d !== 0 && Math.abs(d) <= 2);
       });
+      // this page's sheet is made ready while nothing moves, so a turn starts at once
+      clearTimeout(spareT);
+      if (spare && spare.at !== cur) { spare.rig.remove(); spare = null; }
+      if (!spare && cur + 1 < pages.length) spareT = setTimeout(function () {
+        if (dead || T || spare || cur + 1 >= pages.length) return;
+        var r = sheetOf(pages[cur]);
+        r.el.style.visibility = 'hidden';
+        spare = { at: cur, rig: r };
+      }, 450);
     }
-    // the fold: the line halfway between the corner and where it is pulled to
-    function geom(F, C) {
-      var dx = C.x - F.x, dy = C.y - F.y, len = Math.sqrt(dx * dx + dy * dy);
-      if (len < 0.5) return null;
-      var nx = dx / len, ny = dy / len, mx = (C.x + F.x) / 2, my = (C.y + F.y) / 2;
-      return { nx: nx, ny: ny, mx: mx, my: my, d: mx * nx + my * ny };
-    }
-    // the part of the page on one side of the fold, as a polygon
-    function side(g, far) {
-      var pts = [[0, 0], [W, 0], [W, H], [0, H]], out = [];
-      var f = function (p) { var s = p[0] * g.nx + p[1] * g.ny - g.d; return far ? s : -s; };
-      for (var i = 0; i < 4; i++) {
-        var a = pts[i], b = pts[(i + 1) % 4], sa = f(a), sb = f(b);
-        if (sa >= 0) out.push(a);
-        if ((sa >= 0) !== (sb >= 0)) { var t = sa / (sa - sb); out.push([a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t]); }
+    function sheetOf(page) { return paper(root, { width: W, height: H, faces: ARC + 4, front: page, ghost: true, persp: 1500, cx: W / 2, cls: 'pt-rig' }); }
+    /* the sheet rolls over a curl that runs up the page: flat up to s, round
+       a roll of radius R, then lying face down back over itself. q: 0 lying
+       as the page, 1 turned over to the left. The roll is fullest mid-turn
+       and its leading edge moves at an even pace, so it tracks the finger. */
+    function draw(q) {
+      q = Math.max(0, Math.min(1, q));
+      T.q = q;
+      var lift = Math.sin(Math.PI * q);
+      var R = Math.max(0.6, R0 * lift), L = Math.PI * R;
+      var s = Math.max(0, W * (1 - q) - L / 2), e = Math.min(W, s + L), over = Math.max(0, W - e);
+      var segs = [], sh0 = Math.max(0, s - over), ao = 0.22 * Math.min(1, lift * 2.4);
+      // the flat part; the stretch with the sheet lying over it is in its shade
+      if (sh0 > 0.3) segs.push({ u0: 0, u1: sh0, a: 0 });
+      if (s - sh0 > 0.3) segs.push({ u0: sh0, u1: s, a: 0, e0: 0, e1: ao });
+      // the roll
+      if (e - s > 0.3) {
+        var k = Math.max(3, Math.round(ARC * (e - s) / L)), w = (e - s) / k;
+        for (var i = 0; i < k; i++) {
+          var m = s + (i + 0.5) * w;
+          segs.push({ u0: s + i * w, u1: s + (i + 1) * w, a: -180 * Math.min(1, (m - s) / L), e0: i ? 0 : ao, e1: 0 });
+        }
       }
-      return out.length > 2 ? 'polygon(' + out.map(function (p) { return p[0].toFixed(1) + 'px ' + p[1].toFixed(1) + 'px'; }).join(',') + ')' : '';
+      // turned over
+      if (over > 0.3) segs.push({ u0: e, u1: W, a: -180 });
+      var far = T.rig.pose(segs);
+      // the page beneath catches the roll's shadow
+      var sw = 8 + R * 1.25 + W * 0.05 * lift;
+      castI.style.transform = 'translateX(' + far.toFixed(1) + 'px) scaleX(' + (sw / 100).toFixed(3) + ')';
+      castI.style.opacity = Math.min(1, lift * 3).toFixed(3);
     }
-    function band(el, g) {
-      el.style.transform = 'translate(' + g.mx.toFixed(1) + 'px,' + g.my.toFixed(1) + 'px) rotate(' + Math.atan2(g.ny, g.nx).toFixed(4) + 'rad) translateY(-50%)';
-    }
-    function draw(F) {
-      var g = geom(F, T.corner);
-      if (!g) { T.turn.style.clipPath = ''; flap.style.visibility = 'hidden'; cast.style.visibility = 'hidden'; return; }
-      var near = side(g, false), far = side(g, true);
-      T.turn.style.clipPath = near || 'polygon(0 0,0 0,0 0)';
-      // the back of the sheet: the page mirrored across the fold
-      var a = 1 - 2 * g.nx * g.nx, b = -2 * g.nx * g.ny, d = 1 - 2 * g.ny * g.ny;
-      flap.style.transform = 'matrix(' + [a, b, b, d, 2 * g.d * g.nx, 2 * g.d * g.ny].map(function (v) { return v.toFixed(4); }).join(',') + ')';
-      flap.style.clipPath = far || 'polygon(0 0,0 0,0 0)';
-      flap.style.visibility = far ? 'visible' : 'hidden';
-      band(flapLit, g);
-      band(castI, g);
-      cast.style.visibility = far ? 'visible' : 'hidden';
-      // how far over it is: the shadows deepen as the sheet lifts and soften as it lands
-      var p = Math.max(0, Math.min(1, (W - F.x) / (2 * W)));
-      var lift = Math.sin(Math.PI * Math.min(1, p * 1.15));
-      root.style.setProperty('--pt-lift', lift.toFixed(3));
-    }
-    function begin(dir, corner) {
+    function begin(dir) {
       var to = cur + dir;
       if (to < 0 || to >= pages.length) return false;
-      return setup(cur, to, corner);
+      return setup(cur, to);
     }
-    function setup(from, to, corner) {
+    function setup(from, to) {
       var fwd = to > from;
-      var turn = fwd ? pages[from] : pages[to], under = fwd ? pages[to] : pages[from];
-      T = { from: from, to: to, fwd: fwd, turn: turn, under: under, corner: { x: W, y: corner === 'top' ? 0 : H } };
+      var sheet = fwd ? pages[from] : pages[to], under = fwd ? pages[to] : pages[from];
       pages.forEach(function (p) { p.classList.remove('is-turn', 'is-under'); });
-      turn.classList.add('is-turn');
+      T = { from: from, to: to, fwd: fwd, sheet: sheet, under: under, q: fwd ? 0 : 1 };
+      if (fwd && spare && spare.at === from) { T.rig = spare.rig; spare = null; T.rig.el.style.visibility = ''; }
+      else T.rig = sheetOf(sheet);
+      sheet.classList.add('is-turn');           // hidden: the rig draws it
       under.classList.add('is-under');
-      var copy = turn.cloneNode(true);
-      copy.classList.remove('is-cur', 'is-near', 'is-turn', 'is-under');
-      copy.removeAttribute('data-k');
-      copy.querySelectorAll('[id]').forEach(function (n) { n.removeAttribute('id'); });
-      flapIn.innerHTML = '';
-      flapIn.appendChild(copy);
       root.classList.add('is-turning');
-      T.F = { x: fwd ? W : -W, y: T.corner.y };
-      draw(T.F);
+      draw(T.q);
       return true;
     }
     function end(done) {
       var t = T; T = null;
       cancelAnimationFrame(raf); raf = 0;
+      t.rig.remove();
       root.classList.remove('is-turning');
-      t.turn.style.clipPath = '';
-      t.turn.classList.remove('is-turn'); t.under.classList.remove('is-under');
-      flapIn.innerHTML = '';
-      flap.style.visibility = cast.style.visibility = 'hidden';
+      t.sheet.classList.remove('is-turn'); t.under.classList.remove('is-under');
       if (done) { cur = t.to; paint(); emit('flip', cur); } else paint();
       emit('changeState', 'read');
     }
-    // the corner travels to where it lands, the way a page falls: quick, then easing in
-    function run(toX, ms, done, arc) {
-      var F0 = { x: T.F.x, y: T.F.y }, t0 = 0, C = T.corner;
-      var ease = function (x) { return arc ? (x < 0.5 ? 4 * x * x * x : 1 - Math.pow(-2 * x + 2, 3) / 2) : 1 - Math.pow(1 - x, 3); };
+    // the curl travels to where the page lands
+    function run(toQ, ms, done, both) {
+      var q0 = T.q, t0 = 0;
+      var ease = function (x) { return both ? (1 - Math.cos(Math.PI * x)) / 2 : 1 - Math.pow(1 - x, 3); };
       emit('changeState', 'flipping');
       cancelAnimationFrame(raf);
       raf = requestAnimationFrame(function step(now) {
         if (!T || dead) return;
         if (!t0) t0 = now;
-        var k = Math.min(1, (now - t0) / ms), e = ease(k);
-        var x = F0.x + (toX - F0.x) * e;
-        // a turn started by a tap or a button lifts from the corner in a gentle arc
-        var bow = arc ? Math.sin(Math.PI * e) * H * 0.07 : 0;
-        var y = F0.y + (C.y - F0.y) * e + (C.y ? -bow : bow);
-        T.F = { x: x, y: y };
-        draw(T.F);
+        var k = Math.min(1, (now - t0) / ms);
+        draw(q0 + (toQ - q0) * ease(k));
         if (k < 1) raf = requestAnimationFrame(step); else end(done);
       });
     }
@@ -1379,9 +1701,9 @@
       if (T) { if (T.anim) end(true); else end(false); }
       if (n === cur) return;
       if (o.reduced) { cur = n; paint(); emit('flip', cur); return; }
-      if (!setup(cur, n, 'bottom')) return;
+      if (!setup(cur, n)) return;
       T.anim = true;
-      run(T.fwd ? -W : W, 820, true, true);
+      run(T.fwd ? 1 : 0, 700, true, true);
     }
 
     /* fingers */
@@ -1397,23 +1719,16 @@
       var dx = e.clientX - start.x, dy = e.clientY - start.y;
       if (!T) {
         if (Math.abs(dx) < 8 || Math.abs(dx) < Math.abs(dy) * 0.8) { if (Math.abs(dy) > 12) start.moved = true; return; }
-        var p0 = where({ clientX: start.x, clientY: start.y });
-        if (!begin(dx < 0 ? 1 : -1, p0.y < H * 0.4 ? 'top' : 'bottom')) { start.moved = true; return; }
+        if (!begin(dx < 0 ? 1 : -1)) { start.moved = true; return; }
         start.moved = true;
         emit('changeState', 'user_fold');
         try { root.setPointerCapture(e.pointerId); } catch (err) {}
       }
       if (T.anim) return;
       e.preventDefault();
-      // the corner moves a little faster than the finger, so a thumb's swipe turns the whole page
-      var fx = T.fwd ? W + dx * 1.9 : -W + dx * 1.9;
-      fx = Math.max(-W, Math.min(W, fx));
-      var p = (W - fx) / (2 * W);
-      var lift = Math.sin(Math.PI * p) * H * 0.06;
-      var fy = T.corner.y + dy * 0.45 + (T.corner.y ? -lift : lift);
-      fy = Math.max(-H * 0.1, Math.min(H * 1.1, fy));
-      T.F = { x: fx, y: fy };
-      draw(T.F);
+      // the edge moves a little faster than the finger, so a thumb's swipe turns the whole page
+      var d = dx * 1.8 / (2 * W);
+      draw(T.fwd ? -d : 1 - d);
       start.track.push({ x: e.clientX, t: e.timeStamp || Date.now() });
       if (start.track.length > 6) start.track.shift();
     }
@@ -1421,25 +1736,24 @@
       if (!start || e.pointerId !== start.id) return;
       var s = start; start = null;
       if (!T) {
-        // a tap: the edges turn the page, the middle shows or hides the controls
-        if (s.moved || Date.now() - s.t > 500 || interactive(e.target)) return;
+        // a tap: the right half turns forward, the left half back
+        if (s.moved || Date.now() - s.t > 600 || interactive(e.target)) return;
         var p = where(e);
-        if (p.x > W * 0.72 || p.x < W * 0.28) { emit('changeState', 'user_fold'); animTo(p.x > W * 0.5 ? cur + 1 : cur - 1); }
-        else emit('tap', p);
+        if (p.y < -4 || p.y > H + 4) return;
+        emit('changeState', 'user_fold');
+        animTo(p.x >= W * 0.5 ? cur + 1 : cur - 1);
         return;
       }
       if (T.anim) return;
       eatClick = true; setTimeout(function () { eatClick = false; }, 60);
       var v = 0, tr = s.track;
       if (tr.length > 1) { var a = tr[0], b = tr[tr.length - 1]; v = (b.x - a.x) / Math.max(1, b.t - a.t); }
-      var p2 = T.fwd ? (W - T.F.x) / (2 * W) : (T.F.x + W) / (2 * W);
-      var flick = T.fwd ? -v : v;
-      var go = flick > 0.3 || (p2 > 0.28 && flick > -0.2);
-      var toX = go ? (T.fwd ? -W : W) : (T.fwd ? W : -W);
-      var left = Math.abs(toX - T.F.x) / (2 * W);
-      run(toX, Math.max(200, Math.min(560, left * 760)), go, false);
+      var p2 = T.fwd ? T.q : 1 - T.q, flick = T.fwd ? -v : v;
+      var go = flick > 0.2 || (p2 > 0.2 && flick > -0.1);   // a short swipe is enough
+      var toQ = go === T.fwd ? 1 : 0;
+      run(toQ, Math.max(220, Math.min(600, Math.abs(toQ - T.q) * 820)), go, false);
     }
-    function cancel(e) { if (start && e.pointerId === start.id) { start = null; if (T && !T.anim) run(T.fwd ? W : -W, 260, false, false); } }
+    function cancel(e) { if (start && e.pointerId === start.id) { start = null; if (T && !T.anim) run(T.fwd ? 0 : 1, 260, false, false); } }
     function click(e) { if (eatClick) { e.preventDefault(); e.stopPropagation(); } }
     root.addEventListener('pointerdown', down);
     root.addEventListener('pointermove', move);
@@ -1456,24 +1770,24 @@
       flipPrev: function () { animTo(cur - 1); },
       flip: function (n) { animTo(n); },
       turnToPage: function (n) { if (T) end(false); cur = clamp(n); paint(); emit('flip', cur); },
-      // the corner lifts and settles: this page turns
+      // the edge lifts and settles: this page turns
       peek: function () {
         if (dead || T || cur >= pages.length - 1 || o.reduced) return;
-        if (!setup(cur, cur + 1, 'bottom')) return;
+        if (!setup(cur, cur + 1)) return;
         T.anim = true;
         var t0 = 0;
         raf = requestAnimationFrame(function step(now) {
           if (!T || dead) return;
           if (!t0) t0 = now;
-          var k = Math.min(1, (now - t0) / 1500), s = Math.sin(Math.PI * k);
-          var e = k < 0.5 ? s * s : s;   // up briskly, down softly
-          T.F = { x: W - W * 0.42 * e, y: H - H * 0.07 * e };
-          draw(T.F);
+          var k = Math.min(1, (now - t0) / 1500), sn = Math.sin(Math.PI * k);
+          draw(0.13 * (k < 0.5 ? sn * sn : sn));   // up briskly, down softly
           if (k < 1) raf = requestAnimationFrame(step); else end(false);
         });
       },
       destroy: function () {
-        dead = true; cancelAnimationFrame(raf);
+        dead = true; cancelAnimationFrame(raf); clearTimeout(spareT);
+        if (T) { T.rig.remove(); T = null; }
+        if (spare) { spare.rig.remove(); spare = null; }
         root.removeEventListener('pointerdown', down);
         root.removeEventListener('pointermove', move);
         root.removeEventListener('pointerup', up);
@@ -1491,8 +1805,14 @@
       var s = sizes();
       if (layout && layout.phone && s.sideways) return;      // turned sideways: wait for it to come back upright
       if (layout && s.phone === layout.phone && s.pw === layout.pw && s.ph === layout.ph && s.landscape === layout.landscape && s.cols === layout.cols) return;
+      // a phone's toolbars coming and going: keep the pages, centre them again
+      if (layout && layout.phone && s.phone && s.pw === layout.pw && Math.abs(s.ph - layout.ph) < 120) {
+        layout.top = Math.round(s.band + Math.max(0, s.room - layout.ph) / 2);
+        dlg.style.setProperty('--pt-top', layout.top + 'px');
+        return;
+      }
       var k = here();
-      (s.phone ? Promise.resolve() : loadLib()).then(function () { remount(k, current); });
+      remount(k, current);
     }, 260);
   });
 
