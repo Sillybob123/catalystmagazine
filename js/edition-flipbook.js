@@ -84,7 +84,7 @@
       c.removeAttribute('data-k');
       c.removeAttribute('style');
       [c].concat([].slice.call(c.querySelectorAll('[id]'))).forEach(function (m) { m.removeAttribute('id'); });
-      c.querySelectorAll('img').forEach(function (im) { im.loading = 'eager'; im.decoding = 'sync'; });
+      c.querySelectorAll('img').forEach(function (im) { im.loading = 'eager'; im.decoding = 'sync'; if (im.decode) im.decode().catch(function () {}); });
       return c;
     }
     function face(src, cls, ghost) {
@@ -205,7 +205,7 @@
     var ease = function (x) { return x < 0.5 ? 4 * x * x * x : 1 - Math.pow(-2 * x + 2, 3) / 2; };
     // when each sheet comes over (ms), how long it takes, and where it rests in the closed stack:
     // pages 6-7, then 4-5, then 2-3, each held a moment, then the cover
-    var plan = [{ s: sheets[0], at: 900, dur: 1000, z: 11 }, { s: sheets[1], at: 2100, dur: 1000, z: 12 }, { s: sheets[2], at: 3250, dur: 1150, z: 13, cover: true }];
+    var plan = [{ s: sheets[0], at: 600, dur: 620, z: 11 }, { s: sheets[1], at: 1420, dur: 620, z: 12 }, { s: sheets[2], at: 2240, dur: 720, z: 13, cover: true }];
     book.classList.add('is-turning');
     plan.forEach(function (p, i) { set(p.s, -180, 13 - i); });
     // each sheet turns as paper: cut into strips that bend (see paper()). Its
@@ -228,8 +228,16 @@
       for (var i = 0; i < n; i++) A.push(Math.max(-180, Math.min(0, a + B * Math.pow((i + 0.5) / n, 1.4))));
       return A;
     }
+    // the sheets are made, laid out and their pictures decoded before anything moves
+    function prepare() {
+      plan.forEach(function (p) { p.r = rig(p); p.n = p.r.el.querySelectorAll('.pp-f').length; p.r.strips(bend(p, 0)); });
+      var fired = false, fire = function () { if (!fired) { fired = true; setTimeout(run, 150); } };
+      Promise.all([].map.call(book.querySelectorAll('.pp img'), function (im) {
+        return im.decode ? im.decode().catch(function () {}) : 0;
+      })).then(fire);
+      setTimeout(fire, 1500);
+    }
     function run() {
-      plan.forEach(function (p) { p.r = rig(p); p.n = p.r.el.querySelectorAll('.pp-f').length; });
       var t0 = 0;
       raf = requestAnimationFrame(function tick(now) {
         if (!t0) t0 = now;
@@ -252,14 +260,14 @@
         timer = setTimeout(peek, 1100);
       });
     }
-    // start once the pictures are in and decoded (a hidden face's picture is
-    // otherwise drawn grey for a moment as it swings into view)
+    // start once every picture is in and decoded (a picture that isn't is
+    // drawn blank for a moment as its page swings into view)
     function go() {
-      var fired = false, fire = function () { if (!fired) { fired = true; setTimeout(run, 200); } };
+      var fired = false, fire = function () { if (!fired) { fired = true; prepare(); } };
       Promise.all([].map.call(book.querySelectorAll('img'), function (im) {
         return im.decode ? im.decode().catch(function () {}) : 0;
       })).then(fire);
-      setTimeout(fire, 1500);
+      setTimeout(fire, 4000);
     }
     if (document.readyState === 'complete') go();
     else window.addEventListener('load', go, { once: true });
@@ -1104,13 +1112,17 @@
     return SHARE_BASE + '?at=' + encodeURIComponent(key);
   }
   var toastT = 0;
-  function toast(msg) {
+  // ms: how long it shows (0: until untoast())
+  function toast(msg, ms) {
     var t = dlg.querySelector('.fb-toast');
     t.textContent = msg;
     t.classList.add('is-on');
     clearTimeout(toastT);
-    toastT = setTimeout(function () { t.classList.remove('is-on'); }, 2600);
+    if (ms !== 0) toastT = setTimeout(function () { t.classList.remove('is-on'); }, ms || 2600);
   }
+  function untoast() { clearTimeout(toastT); if (dlg) dlg.querySelector('.fb-toast').classList.remove('is-on'); }
+  // a turn waiting on its pictures says so, if it takes a moment
+  function waiting(on) { if (on) toast('Loading the pictures\u2026', 0); else untoast(); }
   function share() {
     var url = shareURL();
     var data = { title: 'The Catalyst \u00b7 ' + EDITION, text: 'Flip through the ' + EDITION + ' edition of The Catalyst', url: url };
@@ -1139,6 +1151,40 @@
     if (labels.some(function (t) { return t.scrollHeight > t.clientHeight + 1; })) {
       labels.forEach(function (t) { t.textContent = t.textContent.replace(/^(Decided in|Up for)\s+/i, '').replace(/^d/, 'D'); });
     }
+  }
+
+  /* ---------- pictures ready before a page turns ----------
+     Every picture in the magazine is fetched once the reader is set (the
+     nearest pages first), the pictures on the pages either side are decoded
+     while you read, and a turn waits (briefly) for the pictures on the pages
+     it shows, so a page never comes over blank. */
+  var DECODED = typeof WeakSet === 'function' ? new WeakSet() : null;
+  function decodeImg(im) {
+    if (DECODED && DECODED.has(im)) return Promise.resolve();
+    if (im.loading === 'lazy') im.loading = 'eager';
+    var d = im.decode ? im.decode() : new Promise(function (res) {
+      if (im.complete) res();
+      else { im.addEventListener('load', res, { once: true }); im.addEventListener('error', res, { once: true }); }
+    });
+    return d.then(function () { if (DECODED) DECODED.add(im); }, function () {});
+  }
+  // null when the pictures on these pages are ready now; else a promise that
+  // settles once they are (or after cap ms)
+  function picturesReady(list, cap) {
+    var ims = [];
+    list.forEach(function (p) { if (p) [].forEach.call(p.querySelectorAll('img'), function (im) { if (!(DECODED && DECODED.has(im))) ims.push(im); }); });
+    if (!ims.length) return null;
+    var all = Promise.all(ims.map(decodeImg));
+    return cap ? Promise.race([all, new Promise(function (r) { setTimeout(r, cap); })]) : all;
+  }
+  function fetchPictures(list, from) {
+    var order = list.map(function (p, i) { return i; }).sort(function (a, b) { return Math.abs(a - from) - Math.abs(b - from); }), k = 0;
+    (function step() {
+      for (var j = 0; j < 8 && k < order.length; j++, k++) {
+        [].forEach.call(list[order[k]].querySelectorAll('img[loading="lazy"]'), function (im) { im.loading = 'eager'; });
+      }
+      if (k < order.length) setTimeout(step, 150);
+    })();
   }
 
   function retire(inst) {
@@ -1198,12 +1244,12 @@
 
     var start = startKey ? findPage(startKey, startAt) : (startAt || 0);
     if (layout.landscape) {
-      flip = spreadTurn(bookEl, { width: pw, height: ph, startPage: Math.max(0, Math.min(start, total - 1)), reduced: REDUCED });
+      flip = spreadTurn(bookEl, { width: pw, height: ph, startPage: Math.max(0, Math.min(start, total - 1)), reduced: REDUCED, wait: waiting });
       flip.loadFromHTML(PAGES);
       flip.on('flip', function (e) { current = e.data; dlg.classList.add('is-used'); update(); });
     } else {
       // phones, and windows too narrow for a spread: one page at a time
-      flip = pageTurn(bookEl, { width: pw, height: ph, startPage: Math.max(0, Math.min(start, total - 1)), reduced: REDUCED });
+      flip = pageTurn(bookEl, { width: pw, height: ph, startPage: Math.max(0, Math.min(start, total - 1)), reduced: REDUCED, wait: waiting });
       flip.loadFromHTML(PAGES);
       flip.on('changeState', function (e) { if (e.data === 'user_fold') { dlg.classList.add('is-turned'); closeFly(true); } });
       flip.on('flip', function (e) { current = e.data; dlg.classList.add('is-used'); update(); });
@@ -1211,6 +1257,7 @@
     flip.on('changeState', function (e) { if (e.data === 'user_fold') closeFly(); });
     flip.on('changeState', function (e) { if (e.data === 'user_fold' || e.data === 'flipping') dlg.classList.add('is-used'); });
     current = flip.getCurrentPageIndex();
+    fetchPictures(PAGES, current);
     buildTabs();
     fillDrawer();
     fillDock();
@@ -1393,6 +1440,8 @@
         // the pages close by are laid out (hidden) so their pictures are ready
         else if (Math.abs(i - cur) <= 4) p.classList.add('is-near');
       });
+      // the spreads either side: their pictures decoded while you read
+      picturesReady([pg(S.l), pg(S.r), pg(S.r + 1), pg(S.r + 2), pg(S.l - 1), pg(S.l - 2)], 0);
     }
     function role(i, c) { var p = pg(i); if (p) { p.classList.remove('is-near'); p.classList.add(c); } }
     function setup(to) {
@@ -1449,14 +1498,28 @@
         if (typeof after === 'function') after(); else end(after);
       });
     }
+    // a turn waits for the pictures on the four pages it shows
+    var waitFor = -1;
     function animTo(n) {
       if (dead) return;
       n = clamp(n);
-      var S = spread(cur), Bn = spread(n);
+      var A = spread(T && T.anim ? T.to : cur), B = spread(n);
+      var wait = A.l !== B.l && !o.reduced && picturesReady([pg(A.l), pg(A.r), pg(B.l), pg(B.r)], 3000);
+      waitFor = n;
+      if (wait) {
+        var cue = setTimeout(function () { if (o.wait) o.wait(true); }, 350);
+        wait.then(function () { clearTimeout(cue); if (o.wait) o.wait(false); if (waitFor === n) { waitFor = -1; turn(n); } });
+        return;
+      }
+      waitFor = -1;
+      turn(n);
+    }
+    function turn(n) {
+      if (dead) return;
+      var Bn = spread(n);
       if (T && T.hover && spread(T.to).l === Bn.l) { T.hover = false; T.to = n; }   // the lifted page carries on over
       else if (T) end(!!T.anim);
-      S = spread(cur);
-      if (Bn.l === S.l) return;
+      if (Bn.l === spread(cur).l) return;
       if (o.reduced) { cur = n; paint(); emit('flip', cur); return; }
       if (!T && !setup(n)) return;
       T.anim = true;
@@ -1613,6 +1676,7 @@
         // the pages either side are laid out (hidden) so their pictures are ready
         p.classList.toggle('is-near', d !== 0 && Math.abs(d) <= 2);
       });
+      picturesReady([pages[cur], pages[cur + 1], pages[cur - 1], pages[cur + 2]], 0);
       // this page's sheet is made ready while nothing moves, so a turn starts at once
       clearTimeout(spareT);
       if (spare && spare.at !== cur) { spare.rig.remove(); spare = null; }
@@ -1695,9 +1759,24 @@
         if (k < 1) raf = requestAnimationFrame(step); else end(done);
       });
     }
+    // a turn waits for the pictures on the two pages it shows
+    var waitFor = -1;
     function animTo(n) {
       if (dead) return;
       n = clamp(n);
+      var from = T && T.anim ? T.to : cur;
+      var wait = n !== from && !o.reduced && picturesReady([pages[from], pages[n]], 3000);
+      waitFor = n;
+      if (wait) {
+        var cue = setTimeout(function () { if (o.wait) o.wait(true); }, 350);
+        wait.then(function () { clearTimeout(cue); if (o.wait) o.wait(false); if (waitFor === n) { waitFor = -1; turn(n); } });
+        return;
+      }
+      waitFor = -1;
+      turn(n);
+    }
+    function turn(n) {
+      if (dead) return;
       if (T) { if (T.anim) end(true); else end(false); }
       if (n === cur) return;
       if (o.reduced) { cur = n; paint(); emit('flip', cur); return; }
