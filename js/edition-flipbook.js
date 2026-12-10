@@ -41,7 +41,7 @@
   var REDUCED = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
   var UPCOMING = document.body.getAttribute('data-upcoming');
   var EDITION = document.body.getAttribute('data-edition') || 'Winter 2027';
-  var EDITORS_IN_CHIEF = 'Yair Ben-Dor and Aidan Schurr';
+  var EDITORS_IN_CHIEF = ['Yair Ben-Dor', 'Aidan Schurr', 'Lori Preci'];
   var FONTS = ['400 16px "Source Serif Pro"', 'italic 400 16px "Source Serif Pro"', '600 16px "Source Serif Pro"', 'italic 600 16px "Source Serif Pro"',
     '400 16px Poppins', '500 16px Poppins', '600 16px Poppins', '700 16px Poppins', '600 16px Oswald', '400 16px "Mrs Saint Delafield"'];
 
@@ -112,8 +112,9 @@
     if (REDUCED || sheets.length < 3) { rest(); return; }
 
     var ease = function (x) { return x < 0.5 ? 4 * x * x * x : 1 - Math.pow(-2 * x + 2, 3) / 2; };
-    // when each sheet comes over (ms), how long it takes, and where it rests in the closed stack
-    var plan = [{ s: sheets[0], at: 900, dur: 1050, z: 11 }, { s: sheets[1], at: 1500, dur: 1050, z: 12 }, { s: sheets[2], at: 2150, dur: 1200, z: 13, cover: true }];
+    // when each sheet comes over (ms), how long it takes, and where it rests in the closed stack:
+    // pages 6-7, then 4-5, then 2-3, each held a moment, then the cover
+    var plan = [{ s: sheets[0], at: 900, dur: 1000, z: 11 }, { s: sheets[1], at: 2100, dur: 1000, z: 12 }, { s: sheets[2], at: 3250, dur: 1150, z: 13, cover: true }];
     book.classList.add('is-turning');
     plan.forEach(function (p, i) { set(p.s, -180, 13 - i); });
     function run() {
@@ -199,7 +200,8 @@
       dek: text(card.querySelector('.wx-story-dek')),
       by: name, format: fmt,
       img: src, img2: src.replace('-800.webp', '-1600.webp'),
-      href: link ? link.getAttribute('href') : ''
+      href: link ? link.getAttribute('href') : '',
+      cover: card.hasAttribute('data-cover')
     };
   }
 
@@ -474,6 +476,8 @@
     var letter = document.getElementById('wx-letter');
     add(page('mg-letter', '<div class="mg-pad">' + (letter ? letter.innerHTML : '') + '</div>' + folio(), { key: 'letter' }));
     var toc = add(page('mg-toc', '<div class="mg-pad"></div>' + folio(), { key: 'contents' }));
+    // a phone's page is one screen: its contents run over two
+    var toc2 = L.phone ? add(page('mg-toc is-cont', '<div class="mg-pad"></div>' + folio(), { key: 'contents-2' })) : null;
 
     ed.forEach(function (sec, si) {
       var before = si ? ed[si - 1] : null;
@@ -491,16 +495,29 @@
       sec.end = pages.length - 1;
     });
 
-    // contents and the section openers, now that every story has a page
-    var tocHTML = '<div class="mg-toc-h"><h2>Contents</h2><span>The future of health is&hellip;</span></div>';
-    ed.forEach(function (sec) {
-      tocHTML += '<div class="mg-toc-sec" style="--sec:' + esc(sec.color) + '">' +
-        '<button type="button" class="mg-toc-st" data-go="' + sec.at + '"><i></i><b>' + esc(sec.no) + '</b><em>' + esc(sec.em) + '</em><span class="mg-go-n">' + (sec.at + 1) + '</span></button>' +
-        sec.stories.map(function (s) {
-          return '<button type="button" class="mg-go" data-go="' + s.at + '"><span class="mg-go-n">' + (s.at + 1) + '</span><span class="mg-go-t">' + esc(s.title) + '<small>' + esc(s.by) + '</small></span></button>';
-        }).join('') + '</div>';
-    });
-    toc.querySelector('.mg-pad').innerHTML = tocHTML;
+    // contents and the section openers, now that every story has a page.
+    // The contents: the four sections as the cover's four panels, each under a
+    // picture from its pages (the story the cover names, else its first)
+    var tocHead = '<div class="mg-toc-h"><h2 class="mg-toc-t">Contents</h2>' +
+        '<p class="mg-toc-ed"><span>' + esc(EDITION) + '</span><span>No. 06</span></p>' +
+        '<p class="mg-toc-q">The future of health is<span class="mg-toc-blank" aria-hidden="true"></span><small>16 stories &middot; 4 answers</small></p></div>';
+    var tocSec = function (sec) {
+      var pick = sec.stories.filter(function (s) { return s.cover; })[0] || sec.stories[0];
+      return '<div class="mg-toc-sec" style="--sec:' + esc(sec.color) + '">' +
+        '<button type="button" class="mg-toc-st" data-go="' + sec.at + '" aria-label="Section ' + esc(sec.no) + ': the future of health is ' + esc(sec.em) + ', page ' + (sec.at + 1) + '">' +
+          (pick && pick.img ? '<span class="mg-toc-img"><img src="' + esc(pick.img) + '" alt="" decoding="async"></span>' : '') +
+          '<span class="mg-toc-tag"><b>' + esc(sec.no) + '</b><em>' + esc(sec.em) + '</em><span class="mg-go-n">' + (sec.at + 1) + '</span></span>' +
+        '</button>' +
+        '<div class="mg-toc-list">' + sec.stories.map(function (s) {
+          return '<button type="button" class="mg-go" data-go="' + s.at + '"><span class="mg-go-n">' + (s.at + 1) + '</span><span class="mg-go-t">' + esc(s.title) + ' <small>' + esc(s.by) + '</small></span></button>';
+        }).join('') + '</div></div>';
+    };
+    if (toc2) {
+      toc.querySelector('.mg-pad').innerHTML = tocHead + '<div class="mg-toc-secs">' + ed.slice(0, 2).map(tocSec).join('') + '</div>';
+      toc2.querySelector('.mg-pad').innerHTML = '<p class="mg-toc-more">Contents, continued</p><div class="mg-toc-secs">' + ed.slice(2).map(tocSec).join('') + '</div>';
+    } else {
+      toc.querySelector('.mg-pad').innerHTML = tocHead + '<div class="mg-toc-secs">' + ed.map(tocSec).join('') + '</div>';
+    }
     ed.forEach(function (sec) {
       var list = sec.stories.map(function (s) {
         return '<button type="button" class="mg-go" data-go="' + s.at + '"><span class="mg-go-n">' + (s.at + 1) + '</span><span class="mg-go-t">' + esc(s.title) + '</span></button>';
@@ -577,13 +594,18 @@
       return la === lb ? a.localeCompare(b) : la.localeCompare(lb);
     });
   }
+  // a masthead set the way magazines set theirs: the nameplate, then a centred
+  // column of titles in small capitals over the names, then the colophon
   function mastInner(ed, names) {
-    return '<h2>Masthead</h2>' +
-      '<p class="mg-mast-intro">The Catalyst is Washington, D.C.&rsquo;s student-run science magazine. These are the people who made this edition.</p>' +
-      '<div class="mg-mast-g"><h3>Editors-in-Chief</h3><p>' + esc(EDITORS_IN_CHIEF) + '</p></div>' +
-      '<div class="mg-mast-g"><h3>Section editors</h3>' + ed.map(function (sec) { return '<p>' + esc(sec.editor) + ' <span>&middot; ' + esc(sec.name) + '</span></p>'; }).join('') + '</div>' +
-      '<div class="mg-mast-g"><h3>Writers</h3><div class="mg-mast-cols">' + names.map(function (n) { return '<p>' + esc(n) + '</p>'; }).join('') + '</div></div>' +
-      '<p class="mg-mast-note">The photographs inside the stories are credited beside them.</p>';
+    return '<div class="mg-mast-top"><img src="/NewLogoShape-128.webp" alt="" width="128" height="128" decoding="async">' +
+        '<p class="mg-mast-name">The Catalyst</p><p class="mg-mast-tag">STEM in the Nation&rsquo;s Capital</p></div>' +
+      '<div class="mg-mast-g"><h3>Editors-in-Chief</h3>' + EDITORS_IN_CHIEF.map(function (n) { return '<p class="mg-mast-big">' + esc(n) + '</p>'; }).join('') + '</div>' +
+      '<div class="mg-mast-g"><h3>Section Editors</h3>' + ed.map(function (sec) {
+        return '<p>' + esc(sec.editor) + '<span class="mg-mast-sec" style="--sec:' + esc(sec.color) + '">' + esc(sec.name) + '</span></p>';
+      }).join('') + '</div>' +
+      '<div class="mg-mast-g"><h3>Writers</h3><p class="mg-mast-run">' + names.map(function (n) { return '<span>' + esc(n) + '</span>'; }).join(' ') + '</p></div>' +
+      '<p class="mg-mast-note"><i>The Catalyst</i> is Washington, D.C.&rsquo;s student-run science magazine. ' + esc(EDITION) + ', No. 06' +
+        (UPCOMING ? ', out ' + esc(UPCOMING) : '') + ', at catalyst-magazine.com. Photographs inside the stories are credited beside them.</p>';
   }
 
   // a quote, word for word from the story that just ended, where a section needs to open on a left page
@@ -916,7 +938,7 @@
     if (n === 0) return 'Cover';
     if (n >= total - 1) return 'Back cover';
     if (n === 1) return 'From the editors';
-    if (n === 2) return 'Contents';
+    if (n === 2 || (PAGES[n] && PAGES[n].getAttribute('data-k') === 'contents-2')) return 'Contents';
     var label = 'Masthead';
     ED.forEach(function (sec) {
       if (n === sec.at) label = sec.name;

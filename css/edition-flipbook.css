@@ -68,59 +68,20 @@
 /* a sheet in motion darkens as it stands on edge */
 .wx-book [data-sheet] { filter: brightness(calc(1 - var(--sh, 0) * .45)); }
 
-/* the editors' letter: the page under the cover */
+/* the page under the cover (the contents): it darkens as the cover lifts */
 .wx-book-page::after {
   content: ""; position: absolute; inset: 0; pointer-events: none;
   background: linear-gradient(90deg, rgba(10, 16, 30, .55), rgba(10, 16, 30, .18) 45%, rgba(10, 16, 30, 0) 75%);
   opacity: 0; transition: opacity .95s;
 }
-.wx-book-pg { position: absolute; inset: 0; display: flex; flex-direction: column; justify-content: center; padding: 10cqw 6cqw 10cqw 46cqw; }
-.wx-book [aria-hidden] p { margin: 0; }
-.wx-book-k { font: 600 2.5cqw/1.2 var(--wx-sans); letter-spacing: .22em; text-transform: uppercase; color: #3b6e8f; }
-.wx-book-h { margin-top: 2.2cqw !important; font: 700 7cqw/1.02 var(--wx-sans); letter-spacing: -0.03em; color: #10213a; }
-.wx-book-t { margin-top: 3.4cqw !important; font: 400 3.5cqw/1.5 var(--wx-serif); color: #3a4458; }
-.wx-book-t em { font-style: italic; }
-.wx-book-go { display: inline-flex; align-items: center; gap: 1.6cqw; align-self: flex-start; margin-top: 6cqw !important; padding: 2.4cqw 3.6cqw 2.4cqw 4.4cqw; border-radius: 99px;
-  background: #10213a; color: #fbf1df; font: 600 3.4cqw/1 var(--wx-sans); }
-.wx-book-go svg { width: 4cqw; height: 4cqw; }
-
-/* the story the magazine opens at: its picture on the left, its first page on the right */
-.wx-pg-photo img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
-.wx-pg-photo::after { content: ""; position: absolute; inset: 0; background: linear-gradient(270deg, rgba(30, 20, 8, .32), rgba(30, 20, 8, 0) 10%); }
-.wx-pg-story { padding: 10% 7% 0 9%; }
-.wx-pg-kick { display: flex; justify-content: space-between; font: 600 2.3cqw/1.2 var(--wx-sans); letter-spacing: .2em; text-transform: uppercase; color: #6e2c49; }
-.wx-pg-kick span { color: #8a7f6c; }
-.wx-pg-h { margin-top: 3cqw !important; font: 700 8.6cqw/1 var(--wx-sans); letter-spacing: -0.04em; color: #10213a; }
-.wx-pg-dek { margin-top: 3.4cqw !important; font: italic 400 3.6cqw/1.4 var(--wx-serif); color: #3a4458; }
-.wx-pg-by { margin-top: 3cqw !important; padding-bottom: 3.4cqw; border-bottom: 1px solid rgba(16, 33, 58, .16); font: 500 2.4cqw/1 var(--wx-sans); color: #5a6273; }
-.wx-pg-by b { color: #10213a; }
-.wx-pg-cols { margin-top: 4cqw; columns: 2; column-gap: 4cqw; font: 400 2.55cqw/1.5 var(--wx-serif); color: #2e3849; }
-.wx-pg-cols p + p { margin-top: .6em !important; }
-.wx-pg-cap { float: left; margin: .1em .12em 0 0; font: 600 4.4em/.78 var(--wx-serif); color: #6e2c49; }
-.wx-pg-folio { position: absolute; left: 9cqw; right: 7cqw; bottom: 5cqw; display: flex; justify-content: space-between; font: 600 2.2cqw/1 var(--wx-sans); letter-spacing: .16em; text-transform: uppercase; color: #8a7f6c; }
-/* the section it belongs to */
-.wx-pg-sec { background: #6e2c49 linear-gradient(90deg, rgba(0, 0, 0, .25) 0, rgba(0, 0, 0, 0) 10%); color: #fbf1df; padding: 12% 8% 0 11%; }
-.wx-pg-art { width: 66%; margin-left: auto; padding: 1.6cqw; background: #fcfbf8; border-radius: 1cqw; transform: rotate(3deg); box-shadow: 0 4cqw 8cqw -3cqw rgba(0, 0, 0, .55); }
-.wx-pg-art img { display: block; width: 100%; height: auto; }
-.wx-pg-no { margin-top: 12cqw !important; font: 600 2.4cqw/1 var(--wx-sans); letter-spacing: .24em; text-transform: uppercase; color: rgba(251, 241, 223, .75); }
-.wx-pg-sh { margin-top: 2.4cqw !important; font: 700 7.4cqw/1.04 var(--wx-sans); letter-spacing: -0.035em; color: #fbf1df; }
-.wx-pg-sh em { display: block; font: italic 400 1.2em/1 var(--wx-serif); color: #f6e8c8; }
-.wx-pg-sec .wx-pg-folio { left: 11cqw; color: rgba(251, 241, 223, .6); }
-/* the contents */
-.wx-pg-toc { padding: 10% 9% 0 7%; }
-.wx-pg-toch { padding-bottom: 2cqw; border-bottom: .5cqw solid #10213a; font: 600 9cqw/.9 'Oswald', 'Poppins', sans-serif; text-transform: uppercase; color: #10213a; }
-.wx-pg-tocs { display: flex; align-items: center; gap: 1.8cqw; margin-top: 5cqw !important; font: 600 2.3cqw/1 var(--wx-sans); letter-spacing: .14em; color: var(--sec); }
-.wx-pg-tocs i { width: 2.4cqw; height: 2.4cqw; border-radius: .4cqw; background: var(--sec); }
-.wx-pg-tocs em { font: italic 400 4cqw/1 var(--wx-serif); letter-spacing: 0; color: #10213a; }
-.wx-pg-tocl { margin-top: 1.6cqw !important; padding-left: 4.2cqw; font: 500 2.6cqw/1.62 var(--wx-sans); color: #2e3849; }
-/* inside the cover */
-.wx-cover-b { background: #10213a linear-gradient(270deg, rgba(0, 0, 0, .35) 0, rgba(0, 0, 0, 0) 10%); color: #fbf1df; display: flex; flex-direction: column; justify-content: center; padding: 0 9% 0 8%; }
-.wx-pg-out { font: 600 2.4cqw/1 var(--wx-sans); letter-spacing: .24em; text-transform: uppercase; color: #8fb4d0; }
-.wx-pg-big { margin-top: 3cqw !important; font: 600 27cqw/.86 'Oswald', 'Poppins', sans-serif; color: #fbf1df; }
-.wx-pg-big span { color: #8fb4d0; }
-.wx-pg-bt { margin-top: 4cqw !important; font: italic 400 4.2cqw/1.35 var(--wx-serif); color: #d9dfe8; }
-.wx-pg-tiles { display: flex; gap: 2cqw; margin-top: 7cqw !important; }
-.wx-pg-tiles i { width: 4.4cqw; height: 4.4cqw; border-radius: .6cqw; }
+/* the faces hold the magazine's own pages (css below: "the pages"), set at the
+   size of a printed page: its type in proportion, two columns, no clicks */
+.wx-book .mg-page { position: absolute; inset: 0; --k: 1; --fb-fs: 2.32cqw; --cols: 1; pointer-events: none; }
+.wx-book .mg-page::after { width: 12%; }
+.wx-book .mg-flow { columns: 2; column-gap: 4.6cqw; column-rule: 1px solid rgba(28, 37, 55, .13); column-fill: auto; height: 100%; }
+.wx-book .mg-flow p { text-align: justify; }
+.wx-book .mg-flow p + p { margin-top: .72em; }
+.wx-book .mg-story .mg-cols { min-height: 0; }
 
 /* the hit area: the whole magazine is the button */
 .wx-book-hit { position: absolute; inset: 0; z-index: 30; width: 100%; height: 100%; padding: 0; border: 0; border-radius: 3px; background: transparent; cursor: pointer; }
@@ -454,19 +415,50 @@ html.fb-open, html.fb-open body { overflow: hidden; }
 .mg-letter .wx-note-name { font: 600 calc(1.8cqw * var(--k))/1.3 var(--wx-sans); color: #10213a; white-space: nowrap; }
 .mg-letter .wx-letter-role { grid-column: 1 / -1; margin-top: 1.4cqw; font: 600 calc(1.32cqw * var(--k))/1.35 var(--wx-sans); letter-spacing: .14em; text-transform: uppercase; color: #8a7f6c; text-wrap: balance; }
 
-/* contents (page 3) */
-.mg-toc .mg-pad { padding-top: 9cqw; padding-bottom: 12cqw; }
-.mg-toc .mg-go { padding: calc(.5cqw * var(--k)) 0; }
-.mg-toc-h { display: flex; align-items: baseline; justify-content: space-between; gap: 2cqw; padding-bottom: 2.4cqw; border-bottom: .35cqw solid #10213a; }
-.mg-toc-h h2 { font: 600 calc(9cqw * var(--k))/.9 'Oswald', 'Poppins', sans-serif; letter-spacing: .01em; text-transform: uppercase; color: #10213a; }
-.mg-toc-h span { font: italic 400 calc(3cqw * var(--k))/1.2 var(--wx-serif); color: #3a4458; }
-.mg-toc-sec { margin-top: calc(3.2cqw * var(--k)); }
-.mg-toc-st { display: flex; align-items: baseline; gap: 2cqw; width: 100%; padding: .4cqw 0 1.2cqw; margin-bottom: .6cqw; border: 0; border-bottom: 1px solid rgba(28, 37, 55, .16); background: none; cursor: pointer; text-align: left; color: inherit; }
-.mg-toc-st .mg-go-n { margin-left: auto; }
+/* contents (page 3): a nameplate row, the blank to fill, then the four
+   sections as the cover's four panels, each under a picture from its pages */
+.mg-toc .mg-pad { padding-top: 7.6cqw; padding-bottom: 10.6cqw; }
+.mg-toc-h { flex: none; display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: end; column-gap: 3cqw; }
+.mg-toc-t { font: 600 calc(12.4cqw * var(--k))/.8 'Oswald', 'Poppins', sans-serif; letter-spacing: -0.005em; text-transform: uppercase; color: #10213a; }
+.mg-toc-ed { display: grid; justify-items: end; gap: calc(1cqw * var(--k)); padding-bottom: .3cqw; font: 600 calc(1.6cqw * var(--k))/1 var(--wx-sans); letter-spacing: .22em; text-transform: uppercase; color: #8a7f6c; }
+.mg-toc-ed span:last-child { color: #10213a; }
+.mg-toc-q { grid-column: 1 / -1; display: flex; align-items: baseline; margin-top: calc(2.6cqw * var(--k)) !important; padding-top: calc(2.3cqw * var(--k)); border-top: .4cqw solid #10213a;
+  font: italic 400 calc(3.2cqw * var(--k))/1.1 var(--wx-serif); color: #10213a; }
+.mg-toc-blank { flex: none; width: 13cqw; height: .32cqw; margin-left: 1.4cqw; background: #10213a; }
+.mg-toc-q small { margin-left: auto; font: 600 calc(1.55cqw * var(--k))/1 var(--wx-sans); font-style: normal; letter-spacing: .22em; text-transform: uppercase; color: #8a7f6c; }
+.mg-toc-more { flex: none; display: flex; align-items: center; gap: 1.6cqw; padding-bottom: calc(1.8cqw * var(--k)); border-bottom: .4cqw solid #10213a;
+  font: 600 calc(1.75cqw * var(--k))/1.2 var(--wx-sans); letter-spacing: .2em; text-transform: uppercase; color: #10213a; }
+.mg-toc-secs { flex: 1 1 auto; min-height: 0; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); align-content: start; gap: calc(3.2cqw * var(--k)) 4.4cqw; margin-top: calc(3.4cqw * var(--k)); }
+.mg-toc-sec { min-width: 0; }
+/* the section's panel: a picture with the section's tab over its foot */
+.mg-toc-st { position: relative; display: grid; width: 100%; padding: 0; border: 0; border-radius: .5cqw; overflow: hidden; background: var(--sec); color: #fbf2e1; cursor: pointer; text-align: left;
+  box-shadow: 0 .3cqw .9cqw -.3cqw rgba(16, 24, 40, .35); }
+.mg-toc-img, .mg-toc-tag { grid-area: 1 / 1; }
+.mg-toc-img { display: block; aspect-ratio: 16 / 7.6; overflow: hidden; }
+.mg-toc-img img { display: block; width: 100%; height: 100%; object-fit: cover; transition: transform .6s cubic-bezier(.2, .7, .2, 1); }
+.mg-toc-st:hover .mg-toc-img img { transform: scale(1.045); }
+.mg-toc-tag { position: relative; z-index: 1; align-self: end; display: flex; align-items: baseline; gap: 1.4cqw; padding: calc(1.15cqw * var(--k)) 2cqw calc(1.25cqw * var(--k));
+  background: var(--sec); box-shadow: 0 -.2cqw 0 rgba(251, 242, 225, .2); }
+.mg-toc-tag b { font: 500 calc(1.75cqw * var(--k))/1 'Oswald', 'Poppins', sans-serif; letter-spacing: .18em; color: rgba(251, 242, 225, .78); }
+.mg-toc-tag em { font: italic 400 calc(3cqw * var(--k))/1 var(--wx-serif); color: #fbf2e1; }
+.mg-toc-tag .mg-go-n { margin-left: auto; font: 500 calc(1.75cqw * var(--k))/1 'Oswald', 'Poppins', sans-serif; color: rgba(251, 242, 225, .78); }
 .mg-toc-st:focus-visible { outline: 2px solid var(--sec); outline-offset: 2px; }
-.mg-toc-st i { flex: none; width: 2.6cqw; height: 2.6cqw; border-radius: .4cqw; background: var(--sec); transform: translateY(.3cqw); }
-.mg-toc-st b { font: 600 calc(1.7cqw * var(--k))/1 var(--wx-sans); letter-spacing: .2em; text-transform: uppercase; color: var(--sec); }
-.mg-toc-st em { font: italic 400 calc(3.3cqw * var(--k))/1 var(--wx-serif); color: #10213a; }
+.mg-toc-list { display: grid; margin-top: calc(1.2cqw * var(--k)); }
+.mg-toc .mg-go { grid-template-columns: 4.2cqw minmax(0, 1fr); gap: 1.2cqw; padding: calc(.62cqw * var(--k)) .4cqw calc(.62cqw * var(--k)) 0; border-bottom: 1px solid rgba(28, 37, 55, .1); border-radius: 0; }
+.mg-toc .mg-go:last-child { border-bottom: 0; }
+.mg-toc .mg-go-n { font: 500 calc(2.2cqw * var(--k))/1.2 'Oswald', 'Poppins', sans-serif; letter-spacing: .02em; }
+.mg-toc .mg-go-t { font: 500 calc(2.1cqw * var(--k))/1.3 var(--wx-sans); text-wrap: pretty; }
+.mg-toc .mg-go-t small { margin-left: .5cqw; font-size: calc(1.7cqw * var(--k)); white-space: nowrap; }
+/* a phone's page is one screen tall: two sections on each of two pages, each list under its picture */
+.fb.is-phone .mg-toc-secs { grid-template-columns: minmax(0, 1fr); gap: calc(4.4cqw * var(--k)); }
+.fb.is-phone .mg-toc-t { font-size: calc(11cqw * var(--k)); }
+.fb.is-phone .mg-toc-img { aspect-ratio: 16 / 5.6; }
+.fb.is-phone .mg-toc-tag em { font-size: calc(3.6cqw * var(--k)); }
+.fb.is-phone .mg-toc-tag b, .fb.is-phone .mg-toc-tag .mg-go-n { font-size: calc(2.1cqw * var(--k)); }
+.fb.is-phone .mg-toc .mg-go { grid-template-columns: 6cqw minmax(0, 1fr); padding-top: calc(.8cqw * var(--k)); padding-bottom: calc(.8cqw * var(--k)); }
+.fb.is-phone .mg-toc .mg-go-n { font-size: calc(2.7cqw * var(--k)); }
+.fb.is-phone .mg-toc .mg-go-t { font-size: calc(2.6cqw * var(--k)); }
+.fb.is-phone .mg-toc .mg-go-t small { font-size: calc(2.1cqw * var(--k)); white-space: normal; }
 .mg-go { display: grid; grid-template-columns: 5.4cqw minmax(0, 1fr); align-items: baseline; gap: 1.6cqw; width: 100%; padding: calc(.75cqw * var(--k)) 0; border: 0; background: none; cursor: pointer; text-align: left; color: #1c2537; border-radius: .6cqw; transition: background .2s; }
 .mg-go:hover { background: rgba(28, 37, 55, .06); }
 .mg-go:focus-visible { outline: 2px solid var(--sec); outline-offset: 1px; }
@@ -632,17 +624,24 @@ html.fb-open, html.fb-open body { overflow: hidden; }
 .mg-house-u { position: absolute; left: 10cqw; bottom: 9cqw; font: 600 calc(1.7cqw * var(--k))/1 var(--wx-sans); letter-spacing: .2em; text-transform: uppercase; color: #9fb0c4; }
 .mg-house.--left::after { background: linear-gradient(270deg, rgba(0,0,0,.3), rgba(0,0,0,.06) 40%, rgba(0,0,0,0)); }
 
-/* masthead (page 28) */
-.mg-mast .mg-pad { padding-top: 10cqw; }
-.mg-mast h2 { font: 600 calc(10cqw * var(--k))/.9 'Oswald', 'Poppins', sans-serif; text-transform: uppercase; color: #10213a; padding-bottom: 2.4cqw; border-bottom: .35cqw solid #10213a; }
-.mg-mast-intro { margin-top: 3.6cqw !important; font: italic 400 calc(3cqw * var(--k))/1.45 var(--wx-serif); color: #3a4458; }
-.mg-mast-g { margin-top: calc(4.4cqw * var(--k)); }
-.mg-mast-g h3 { font: 600 calc(1.7cqw * var(--k))/1.2 var(--wx-sans); letter-spacing: .2em; text-transform: uppercase; color: #3b6e8f; margin-bottom: 1.6cqw; }
-.mg-mast-g p { font: 500 calc(2.5cqw * var(--k))/1.55 var(--wx-sans); color: #10213a; }
-.mg-mast-g p span { color: #7a7262; font-weight: 400; }
-.mg-mast-cols { columns: 2; column-gap: 6cqw; }
-.mg-mast-cols p { break-inside: avoid; }
-.mg-mast-note { margin-top: auto !important; padding-top: 3cqw; font: italic 400 calc(2.1cqw * var(--k))/1.45 var(--wx-serif); color: #7a7262; }
+/* masthead: set as magazines set theirs. The nameplate, then one centred
+   column: each title in small capitals over its names, then the colophon */
+.mg-mast .mg-pad { padding-top: 8cqw; align-items: center; text-align: center; }
+.mg-mast-top { display: grid; justify-items: center; padding-bottom: calc(2.6cqw * var(--k)); width: 100%;
+  border-bottom: 1px solid #10213a; box-shadow: 0 .7cqw 0 -.35cqw #fbf2e1, 0 .8cqw 0 -.3cqw #10213a; }
+.mg-mast-top img { width: calc(7.4cqw * var(--k)); height: auto; }
+.mg-mast-name { margin-top: calc(1.4cqw * var(--k)) !important; font: 700 calc(6.6cqw * var(--k))/1 var(--wx-sans); letter-spacing: -0.035em; color: #10213a; }
+.mg-mast-tag { margin-top: calc(1.2cqw * var(--k)) !important; font: italic 400 calc(2.5cqw * var(--k))/1.2 var(--wx-serif); color: #3a4458; }
+.mg-mast-g { margin-top: calc(4.6cqw * var(--k)); }
+.mg-mast-g h3 { display: flex; align-items: center; justify-content: center; gap: 1.8cqw; margin-bottom: calc(1.5cqw * var(--k)); font: 600 calc(1.55cqw * var(--k))/1.2 var(--wx-sans); letter-spacing: .26em; text-transform: uppercase; color: #8a7f6c; }
+.mg-mast-g h3::before, .mg-mast-g h3::after { content: ""; width: 3.4cqw; height: 1px; background: currentColor; opacity: .7; }
+.mg-mast-g p { font: 500 calc(2.35cqw * var(--k))/1.6 var(--wx-sans); color: #10213a; }
+.mg-mast-g p.mg-mast-big { font: 600 calc(2.4cqw * var(--k))/1.65 var(--wx-sans); letter-spacing: .14em; text-transform: uppercase; }
+.mg-mast-g p .mg-mast-sec { margin-left: 1.4cqw; font: italic 400 calc(2.35cqw * var(--k))/1 var(--wx-serif); color: var(--sec, #7a7262); }
+.mg-mast-g p.mg-mast-run { max-width: 66cqw; text-wrap: balance; }
+.mg-mast-run span { display: inline-block; margin: 0; padding: 0 1.5cqw; white-space: nowrap; font: 500 calc(2.35cqw * var(--k))/1.65 var(--wx-sans); color: #10213a; }
+.mg-mast-note { margin-top: auto !important; max-width: 62cqw; padding-top: calc(3cqw * var(--k)); font: italic 400 calc(1.95cqw * var(--k))/1.5 var(--wx-serif); color: #7a7262; text-wrap: balance; }
+.mg-mast-note i { font-style: normal; }
 
 /* the last page */
 .mg-end .mg-pad { justify-content: center; }
