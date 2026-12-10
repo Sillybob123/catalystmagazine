@@ -391,14 +391,12 @@ body.wx #site-footer .footer {
 /* ============================================================
    A NOTE FROM THE EDITOR — a full-width tile under each section's heading
    ([data-wx-note] → the <template> it names, js/edition.js): the editor's
-   photo, a line from the note, "Read the note". It opens as a letter on
-   laid paper with a letterhead and the editor's portrait as a stamp with a
-   Washington postmark (js/edition.js), in the section's colour (--sec, from
-   the cover's panel). The flip-through magazine reuses the templates
+   photo, a line from the note, "Read the note". It opens as a letter with a
+   header in the section's colour (--sec) and art (the section's data-art),
+   with a little snow. The flip-through magazine reuses the templates
    (styled in css/edition-flipbook.css).
    ============================================================ */
 .wx-note-btn {
-  --sec: var(--wx-accent);
   position: relative; display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 22px;
   width: 100%; margin: 0; padding: 22px 28px 22px 22px; cursor: pointer; text-align: left;
   border: 0; border-radius: 22px; background: #fcfcfd; color: #1d1d22;
@@ -427,76 +425,76 @@ body.wx #site-footer .footer {
 }
 @media (prefers-reduced-motion: reduce) { .wx-note-btn, .wx-note-btn * { transition: none !important; } .wx-note-btn:hover { transform: none; } }
 
-/* the letter */
-.wx-note-stamp {   /* the editor's portrait as a stamp: a perforated edge cut from a tiled pattern */
-  position: relative; display: block; flex: none; width: 80px; height: 96px; padding: 7px;
-  background: radial-gradient(circle at 4px 4px, rgba(0,0,0,0) 2.6px, #fffdf7 3px) -4px -4px / 8px 8px;
-  filter: drop-shadow(0 1px 1px rgba(15, 27, 45, .22)) drop-shadow(0 6px 8px rgba(15, 27, 45, .14));
-  transform: rotate(3deg);
-}
-.wx-note-stamp > span { display: block; width: 100%; height: 100%; padding: 3px; background: var(--sec); }
-.wx-note-stamp img { display: block; width: 100%; height: 100%; object-fit: cover; object-position: 50% 30%; filter: grayscale(1) contrast(1.06) brightness(1.03); }
-.wx-post { position: absolute; pointer-events: none; color: var(--sec); opacity: .62; mix-blend-mode: multiply; }
+/* the letter: a header in the section's colour with its cover art and a
+   little snow, then the note on warm white, signed by hand */
 .wx-note-dlg {
   --sec: var(--wx-accent);
   position: fixed; inset: 0; margin: auto; height: fit-content;   /* the site's reset zeroes the dialog's centring margin */
-  width: min(680px, calc(100vw - 24px)); max-height: calc(100dvh - 32px); overflow: auto; overscroll-behavior: contain; padding: 0; border: 0; border-radius: 3px;
-  background-color: #fbf5ea; color: #2c3646;
-  background-image:
-    radial-gradient(130% 90% at 0% 0%, rgba(255,255,255,.75), rgba(255,255,255,0) 55%),
-    repeating-linear-gradient(0deg, rgba(90, 70, 40, .022) 0 1px, rgba(0,0,0,0) 1px 5px),
-    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .35 0 0 0 0 .28 0 0 0 0 .18 0 0 0 .07 0'/%3E%3C/filter%3E%3Crect width='180' height='180' filter='url(%23n)'/%3E%3C/svg%3E");
-  box-shadow: 0 1px 1px rgba(0,0,0,.06), 0 60px 120px -40px rgba(0, 0, 0, .6);
+  width: min(700px, calc(100vw - 24px)); max-height: calc(100dvh - 32px); overflow: auto; overscroll-behavior: contain; padding: 0; border: 0; border-radius: 24px;
+  background: #fcfbf8; color: #2c3646;
+  box-shadow: 0 1px 1px rgba(0,0,0,.06), 0 60px 120px -40px rgba(0, 0, 0, .65);
 }
-.wx-note-dlg::backdrop { background: rgba(8, 12, 22, .58); -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px); }
-.wx-note-in { position: relative; padding: 0 clamp(24px, 7vw, 68px) clamp(30px, 5vw, 52px); }
-.wx-note-in::before { content: ""; position: absolute; inset: 10px; pointer-events: none; border: 1px solid var(--sec); opacity: .26; }
-/* letterhead */
-.wx-note-lh { display: flex; flex-direction: column; align-items: center; gap: 6px; margin: 0 -8px; padding: clamp(28px, 4.6vw, 40px) 0 16px; text-align: center;
-  border-bottom: 1px solid rgba(15, 27, 45, .16); box-shadow: 0 3px 0 -1px var(--paper, #fbf5ea), 0 4px 0 -1px var(--sec); }
-.wx-note-lh-name { display: inline-flex; align-items: center; gap: 9px; font: 700 15px/1 var(--wx-sans); letter-spacing: -0.01em; color: #0f1b2d; }
-.wx-note-lh-name img { width: 22px; height: 22px; }
-.wx-note-lh-meta { font: 600 10px/1.3 var(--wx-sans); letter-spacing: .24em; text-transform: uppercase; color: #7a7262; }
-.wx-note-x { position: absolute; top: 16px; right: 16px; z-index: 2; display: grid; place-items: center; width: 44px; height: 44px; padding: 0; border: 0; border-radius: 50%;
-  background: transparent; color: #6b7586; cursor: pointer; transition: background .2s, color .2s; }
+.wx-note-dlg::backdrop { background: rgba(8, 12, 22, .6); -webkit-backdrop-filter: blur(8px); backdrop-filter: blur(8px); }
+.wx-lt-hero { position: relative; display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: end; gap: 24px;
+  padding: clamp(34px, 5vw, 46px) clamp(24px, 5.6vw, 52px) 30px; color: #fbf5ea; isolation: isolate;
+  background-color: var(--sec);
+  background-image: radial-gradient(120% 130% at 100% 0%, rgba(255,255,255,.2), rgba(255,255,255,0) 55%), linear-gradient(180deg, rgba(0,0,0,0) 40%, rgba(0,0,0,.2)); }
+/* snow: two layers of soft dots drifting down */
+.wx-lt-snow, .wx-lt-snow::after { position: absolute; inset: 0; z-index: -1; pointer-events: none;
+  background-image: radial-gradient(circle at 20% 30%, rgba(255,255,255,.75) 0 1.4px, rgba(255,255,255,0) 2px), radial-gradient(circle at 70% 60%, rgba(255,255,255,.55) 0 1px, rgba(255,255,255,0) 1.6px), radial-gradient(circle at 45% 85%, rgba(255,255,255,.6) 0 1.2px, rgba(255,255,255,0) 1.8px);
+  background-size: 120px 120px; }
+.wx-lt-snow::after { content: ""; background-size: 190px 190px; opacity: .7; }
+.wx-lt-hero-t { min-width: 0; }
+.wx-lt-k { margin: 0 0 12px; font: 600 11px/1.2 var(--wx-sans); letter-spacing: .2em; text-transform: uppercase; color: rgba(251, 245, 234, .75); }
+.wx-lt-title { margin: 0; font: 700 clamp(26px, 3.6vw, 36px)/1.06 var(--wx-sans); letter-spacing: -0.03em; color: #fbf5ea; text-wrap: balance; }
+.wx-lt-title em { display: block; font: italic 400 1.12em/1.05 var(--wx-serif); letter-spacing: -0.01em; color: #f6e8c8; }
+.wx-lt-by { display: flex; align-items: center; gap: 12px; margin: 22px 0 0; font: 600 14px/1.25 var(--wx-sans); color: #fbf5ea; }
+.wx-lt-by img { width: 40px; height: 40px; border-radius: 50%; object-fit: cover; box-shadow: 0 0 0 2px rgba(251, 245, 234, .85); }
+.wx-lt-by small { display: block; font: 400 12.5px/1.3 var(--wx-sans); color: rgba(251, 245, 234, .72); }
+.wx-lt-art { position: relative; z-index: 2; width: clamp(120px, 21vw, 168px); margin: 0 0 -58px; padding: 6px; background: #fcfbf8; border-radius: 6px;
+  transform: rotate(3.5deg); box-shadow: 0 2px 4px rgba(0,0,0,.12), 0 22px 40px -18px rgba(0,0,0,.55); }
+.wx-lt-art img { display: block; width: 100%; aspect-ratio: 1; object-fit: cover; object-position: 50% 30%; border-radius: 3px; }
+.wx-lt-body { position: relative; padding: clamp(28px, 4.6vw, 40px) clamp(24px, 5.6vw, 52px) clamp(30px, 5vw, 46px); }
+.wx-lt-body .wx-note-hi { margin-top: 0; }
+.wx-note-x { position: absolute; top: 14px; right: 14px; z-index: 3; display: grid; place-items: center; width: 44px; height: 44px; padding: 0; border: 0; border-radius: 50%;
+  background: rgba(0, 0, 0, .14); color: #fbf5ea; cursor: pointer; transition: background .2s; }
 .wx-note-x svg { width: 20px; height: 20px; }
-.wx-note-x:hover { background: rgba(15, 27, 45, .07); color: #0f1b2d; }
-.wx-note-x:focus-visible, .wx-note-go:focus-visible { outline: 2px solid var(--sec); outline-offset: 2px; }
-.wx-note-dlg .wx-note-head { position: relative; display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: start; gap: 24px; margin-top: clamp(26px, 4vw, 38px); }
-.wx-note-dlg .wx-note-head > div { order: 1; padding-top: 6px; }
-.wx-note-dlg .wx-note-stamp { order: 2; width: 88px; height: 104px; margin-right: 6px; }
-.wx-note-dlg .wx-post { right: 46px; top: 50px; width: 80px; height: auto; transform: rotate(-12deg); }
+.wx-note-x:hover { background: rgba(0, 0, 0, .28); }
+.wx-note-x:focus-visible { outline: 2px solid #fbf5ea; outline-offset: 2px; }
+.wx-note-go:focus-visible { outline: 2px solid var(--sec); outline-offset: 2px; }
 .wx-note-kicker { display: flex; align-items: center; gap: 10px; margin: 0 0 10px; font: 600 11px/1.2 var(--wx-sans); letter-spacing: .2em; text-transform: uppercase; color: var(--sec); }
 .wx-note-kicker::before { content: ""; width: 22px; height: 1px; background: currentColor; }
 .wx-note-title { margin: 0; font: 700 clamp(24px, 3.3vw, 32px)/1.1 var(--wx-sans); letter-spacing: -0.028em; color: #0f1b2d; text-wrap: balance; }
 .wx-note-title em { font: italic 400 1.06em/1 var(--wx-serif); letter-spacing: -0.01em; color: var(--sec); }
 .wx-note-hi { margin: 30px 0 0; font: italic 400 21px/1.4 var(--wx-serif); color: #0f1b2d; }
-.wx-note-body { margin: 12px 0 0; font: 400 clamp(17px, 1.5vw, 18.5px)/1.72 var(--wx-serif); color: #2c3646; text-wrap: pretty; }
+.wx-note-body { margin: 12px 0 0; max-width: 34em; font: 400 clamp(17px, 1.5vw, 18.5px)/1.72 var(--wx-serif); color: #2c3646; text-wrap: pretty; }
 .wx-note-body p { margin: 0 0 .95em; }
 .wx-note-body p:last-child { margin-bottom: 0; }
 .wx-note-sign { display: flex; flex-direction: column; gap: 2px; margin: 24px 0 0; }
 .wx-note-script { display: block; margin: 0 0 4px -2px; font: 400 clamp(50px, 7vw, 64px)/1 'Mrs Saint Delafield', 'Snell Roundhand', 'Brush Script MT', cursive; color: #1d2b44; transform: rotate(-4deg); transform-origin: left center; }
 .wx-note-name { font: 600 14px/1.3 var(--wx-sans); color: #0f1b2d; }
 .wx-note-role { margin: 0; font: 600 10.5px/1.4 var(--wx-sans); letter-spacing: .18em; text-transform: uppercase; color: #6b7586; }
-.wx-note-go { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; margin-top: 30px; padding: 0 20px 0 22px; border: 1px solid var(--sec); border-radius: 999px; cursor: pointer;
-  background: transparent; color: var(--sec); font: 600 14px/1 var(--wx-sans); transition: background .25s, color .25s, gap .3s var(--wx-ease); }
+.wx-note-go { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; margin-top: 30px; padding: 0 20px 0 22px; border: 0; border-radius: 999px; cursor: pointer;
+  background: var(--sec); color: #fbf5ea; font: 600 14px/1 var(--wx-sans); transition: filter .25s, gap .3s var(--wx-ease); }
 .wx-note-go svg { width: 16px; height: 16px; }
-.wx-note-go:hover { background: var(--sec); color: #fbf5ea; gap: 11px; }
-@media (max-width: 520px) {
-  .wx-note-dlg .wx-note-head { gap: 14px; }
-  .wx-note-dlg .wx-note-stamp { width: 64px; height: 80px; padding: 6px; }
-  .wx-note-dlg .wx-post { right: 31px; top: 39px; width: 62px; }
+.wx-note-go:hover { filter: brightness(1.12); gap: 11px; }
+@media (max-width: 560px) {
+  .wx-lt-hero { grid-template-columns: minmax(0, 1fr); padding-top: 64px; }
+  .wx-lt-art { position: absolute; right: 18px; bottom: -34px; width: 96px; margin: 0; padding: 4px; }
+  .wx-lt-hero-t { padding-right: 0; }
+  .wx-note-x { top: 12px; right: auto; left: 12px; }
+  .wx-lt-k { letter-spacing: .16em; }
   .wx-note-hi { margin-top: 24px; }
-  .wx-note-lh-meta { letter-spacing: .18em; }
-  .wx-note-kicker { letter-spacing: .16em; }
 }
 @media (prefers-reduced-motion: no-preference) {
   .wx-note-dlg[open] { animation: wx-note-in .55s var(--wx-ease); }
   .wx-note-dlg[open]::backdrop { animation: wx-note-fade .3s ease; }
-  .wx-note-dlg[open] .wx-note-stamp { animation: wx-note-stamp .7s .18s var(--wx-ease) both; }
-  .wx-note-dlg[open] .wx-post { animation: wx-note-post .45s .5s cubic-bezier(.2, 1.4, .4, 1) both; }
+  .wx-note-dlg[open] .wx-lt-art { animation: wx-lt-art .8s .15s var(--wx-ease) both; }
+  .wx-lt-snow { animation: wx-snow 14s linear infinite; }
+  .wx-lt-snow::after { animation: wx-snow2 22s linear infinite; }
 }
-@keyframes wx-note-in { from { opacity: 0; transform: translateY(26px) rotate(-.8deg) scale(.98); } to { opacity: 1; transform: none; } }
+@keyframes wx-note-in { from { opacity: 0; transform: translateY(26px) scale(.98); } to { opacity: 1; transform: none; } }
 @keyframes wx-note-fade { from { opacity: 0; } }
-@keyframes wx-note-stamp { from { opacity: 0; transform: translateY(-10px) rotate(14deg) scale(1.08); } to { opacity: 1; transform: rotate(3deg); } }
-@keyframes wx-note-post { from { opacity: 0; transform: rotate(-12deg) scale(1.3); } to { opacity: .62; transform: rotate(-12deg) scale(1); } }
+@keyframes wx-lt-art { from { opacity: 0; transform: translateY(-14px) rotate(12deg) scale(1.06); } to { opacity: 1; transform: rotate(3.5deg); } }
+@keyframes wx-snow { to { background-position: 30px 120px, -20px 120px, 10px 120px; } }
+@keyframes wx-snow2 { to { background-position: -40px 190px, 20px 190px, -10px 190px; } }

@@ -36,7 +36,7 @@
   if (!hits.length) return;
 
   var LIB = '/js/vendor/page-flip.browser.js?v=2.0.7';
-  var DATA = '/edition-art/winter/2027/magazine.json?v=2';
+  var DATA = '/edition-art/winter/2027/magazine.json?v=3';
   var RATIO = 3584 / 4800;                  // the printed page: the cover's own proportions
   var REDUCED = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
   var UPCOMING = document.body.getAttribute('data-upcoming');
@@ -72,6 +72,35 @@
     return Promise.race([all, new Promise(function (r) { setTimeout(r, 2500); })]);
   }
   function warm() { loadLib().catch(function () {}); loadData(); }
+
+  // on arrival the cover peeks open and a bubble says "Open me", until the
+  // reader touches the magazine
+  (function nudge() {
+    if (!book) return;
+    var bubble = book.querySelector('.wx-book-bubble');
+    var n = 0, timer = 0, done = false;
+    function stop() {
+      if (done) return;
+      done = true; clearTimeout(timer);
+      book.classList.remove('is-nudge');
+      if (bubble) bubble.classList.add('is-gone');
+    }
+    function peek() {
+      if (done) return;
+      book.classList.remove('is-nudge');
+      void book.offsetWidth;                     // restart the animation
+      book.classList.add('is-nudge');
+      if (++n < 3) timer = setTimeout(peek, 6500);
+    }
+    book.addEventListener('pointerenter', stop);
+    book.addEventListener('focusin', stop);
+    hits.forEach(function (b) { b.addEventListener('click', stop); });
+    timer = setTimeout(function () {
+      if (done) return;
+      if (bubble) bubble.classList.add('is-on');
+      if (!REDUCED) peek();
+    }, 1900);
+  })();
   // warm up as soon as someone shows interest in the magazine
   hits.forEach(function (b) {
     b.addEventListener('pointerenter', warm, { once: true });
