@@ -248,7 +248,12 @@
           // the magazine moves into its place as the cover comes down
           if (p.cover && !p.started && k > 0.3) { p.started = true; book.classList.remove('is-pose'); }
           if (k >= 1) {
-            if (!p.landed) { p.landed = true; p.r.remove(); p.s.f.style.visibility = p.s.b.style.visibility = ''; set(p.s, 0, p.z); }
+            if (!p.landed) {
+              p.landed = true; p.r.remove(); p.s.f.style.visibility = p.s.b.style.visibility = ''; set(p.s, 0, p.z);
+              // let the browser see the sheet closed now: otherwise the cover's own
+              // transition runs it from open to closed a second time once the intro is over
+              getComputedStyle(p.s.f).transform; getComputedStyle(p.s.b).transform;
+            }
             return;
           }
           busy = true;
