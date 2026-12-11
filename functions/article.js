@@ -65,7 +65,7 @@ export const onRequestGet = async ({ request, env, next }) => {
   const rewriter = new HTMLRewriter()
     .on("title", {
       element(el) {
-        el.setInnerContent(escapeHtml(title));
+        el.setInnerContent(title);
       },
     })
     .on('meta[name="description"]', {

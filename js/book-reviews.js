@@ -15,7 +15,8 @@
     // home/articles listing caches.
     // localStorage (not session) so a returning reader gets the shelf instantly;
     // the fresh Firestore fetch still runs and repaints. v2: reviews only.
-    const CACHE_KEY      = 'catalyst_fs_reviews_cache_v2';
+    // v3: entries keep the stored slug (links go to the review's real URL).
+    const CACHE_KEY      = 'catalyst_fs_reviews_cache_v3';
     const FEATURED_KEY   = 'catalyst_br_featured_cover';
 
     // ---------- DOM refs ----------
@@ -82,13 +83,19 @@
             .replace(/'/g, '&#39;');
     }
 
+    // Same slug rules as the review page (js/main.js) and the server
+    // (functions/_utils/article-meta.js): accents folded, "&" → "and".
+    // A title-made slug that drifts from theirs is a link that bounces the
+    // reader back to /book-reviews ("Natural Intelligence & the Logic…").
     function titleToSlug(title) {
         return String(title || '')
+            .normalize('NFKD')
+            .replace(/[\u0300-\u036f]/g, '')
             .toLowerCase()
-            .replace(/[’'"]/g, '')
+            .replace(/[‘’'"]/g, '')
+            .replace(/&/g, ' and ')
             .replace(/[^a-z0-9]+/g, '-')
-            .replace(/^-+|-+$/g, '')
-            .slice(0, 120);
+            .replace(/^-+|-+$/g, '');
     }
 
     function formatDate(dateStr) {
@@ -413,6 +420,9 @@
             // This loader only ever returns book-reviews (filtered downstream),
             // so the link prefix is /book-review/.
             link: `/book-review/${encodeURIComponent(slug)}`,
+            // Kept so normalizeReview() links to the stored slug, not a
+            // slug re-made from the title.
+            slug,
             category: (str('category') || '').toLowerCase().replace(/\s+/g, '-'),
             excerpt: str('deck') || str('dek') || str('excerpt') || '',
             reviewBody,
@@ -577,7 +587,7 @@
     // Books, Open Library) because re-encoding through wsrv.nl visibly
     // degrades them — extra JPEG→WebP loss + center-crop chopping the
     // spine. For any other host, fall back to the standard resizer but
-    // with fit=contain so book covers aren't cropped.
+    // with fit=inside so book covers are neither cropped nor padded.
     function getCoverImageUrl(src, width, quality) {
         if (!src) return src;
         try {
@@ -589,11 +599,19 @@
                 host.includes('storage.googleapis.com')) {
                 return src;
             }
+            // Amazon serves a small copy when the file name carries a size
+            // ("71whqxJHofL._SY522_.jpg" is 340×522). The same name without
+            // it is the full-size scan, so ask for that and let wsrv size it.
+            if (/(^|\.)media-amazon\.com$|images-amazon\.com$/.test(host)) {
+                src = src.replace(/(\/images\/[IP]\/[^/.]+)\.[^/]*_\.(jpe?g|png|webp|gif)(?=$|[?#])/i, '$1.$2');
+            }
         } catch { /* not a URL — fall through */ }
-        // wsrv.nl path: same as getResizedImageUrl but force fit=contain
-        // so we never crop the book.
+        // wsrv.nl path: same as getResizedImageUrl but fit=inside, which
+        // keeps the book's own shape. (fit=contain with only a width pads
+        // the cover out to that width with white bars: a 340×522 cover
+        // came back 1200×522, a small book in a wide white box.)
         const resized = getResizedImageUrl(src, width, quality);
-        return resized.replace('fit=cover', 'fit=contain');
+        return resized.replace('fit=cover', 'fit=inside');
     }
 
     function cardHtml(review, variant) {

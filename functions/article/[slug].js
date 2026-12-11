@@ -179,7 +179,7 @@ export const onRequestGet = async ({ request, env, params, next }) => {
   const bodyHtml = renderArticleSsr(article, section);
 
   const rewriter = new HTMLRewriter()
-    .on("title", { element: (el) => el.setInnerContent(escapeHtml(title)) })
+    .on("title", { element: (el) => el.setInnerContent(title) })
     .on('meta[name="description"]', { element: (el) => el.setAttribute("content", description) })
     .on('meta[property="og:title"]', { element: (el) => el.setAttribute("content", title) })
     .on('meta[property="og:description"]', { element: (el) => el.setAttribute("content", description) })
