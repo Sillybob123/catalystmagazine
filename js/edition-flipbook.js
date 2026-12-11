@@ -36,7 +36,7 @@
   var book = document.querySelector('[data-wx-book]');
   if (!hits.length) return;
 
-  var DATA = '/edition-art/winter/2027/magazine.json?v=4';
+  var DATA = '/edition-art/winter/2027/magazine.json?v=5';
   var RATIO = 3584 / 4800;                  // the printed page: the cover's own proportions
   var REDUCED = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
   var UPCOMING = document.body.getAttribute('data-upcoming');
@@ -400,7 +400,9 @@
   function figure(b, where) {
     var portrait = b.portrait || b.ih > b.iw * 1.05;
     // --r lets the figure take the picture's own width, so the caption lines up under it
-    return el('<figure class="mg-fig' + (portrait ? ' is-portrait' : '') + (where ? ' is-' + where : '') + '" style="--r:' + (b.iw / b.ih).toFixed(4) + '">' +
+    // kind: 'graphic' (a chart or map: its white drops into the paper), 'cutout' (a portrait
+    // cut out of its backdrop), 'object' (a cut-out thing, with a soft shadow); tools/retouch.py
+    return el('<figure class="mg-fig' + (portrait ? ' is-portrait' : '') + (where ? ' is-' + where : '') + (b.kind ? ' is-' + b.kind : '') + '" style="--r:' + (b.iw / b.ih).toFixed(4) + '">' +
       '<div class="mg-fig-img" style="aspect-ratio:' + b.iw + ' / ' + b.ih + '"><img src="' + esc(b.src) + '?v=1" alt="" loading="lazy" decoding="async" width="' + b.iw + '" height="' + b.ih + '"></div>' +
       // the credit is one small line set flush right under the picture (css puts it first);
       // it follows the caption in the markup so a screen reader hears the caption first
@@ -597,13 +599,8 @@
     var pages = [];
     var stories = data && data.stories ? data.stories : {};
     var add = function (n) { pages.push(n); return n; };
-    // spreads open on a left page (odd index in a book that starts with a lone cover)
-    // the page that fills the gap: a quote from the story just ended, else the house page
-    var toLeft = function (sec, s) {
-      if (L.phone || pages.length % 2 !== 0) return;
-      var pull = s && stories[s.slug] && stories[s.slug].pull;
-      add(pull ? pullPage(sec, s, pull) : filler());
-    };
+    // A section opens on whichever page the last one ended, left or right, as in print:
+    // no page is spent on a lone quote or a house ad to push it to the left (John, Dec 11).
 
     var coverSrc = big ? '/edition-art/winter/cover-2027-1600.webp?v=4' : '/edition-art/winter/cover-2027-1100.webp?v=4';
     add(page('mg-cover', '<img src="' + coverSrc + '" alt="" decoding="async">', { hard: true, key: 'cover' }));
@@ -615,8 +612,6 @@
     var toc2 = L.phone ? add(page('mg-toc is-cont', '<div class="mg-pad"></div>' + folio(), { key: 'contents-2' })) : null;
 
     ed.forEach(function (sec, si) {
-      var before = si ? ed[si - 1] : null;
-      toLeft(before, before && before.stories[before.stories.length - 1]);
       sec.at = pages.length;
       sec.openNode = add(page('mg-open', '', { color: sec.color, key: 'sec:' + sec.id }));
       add(page('mg-note', '<div class="mg-pad">' + sec.note + '</div>' + folio('A note from the editor'), { color: sec.color, key: 'note:' + sec.id }));
@@ -666,13 +661,14 @@
         '</div>' + folio(esc(sec.name));
     });
 
-    // masthead: the editors, then every writer in the bylines
-    toLeft(null, null);
+    // masthead: the editors, then every writer in the bylines. The back cover has to fall on a
+    // left page (odd index), so when the masthead lands on a right page the closing page goes
     var names = writerNames(ed);
-    var mast = add(page('mg-mast', '<div class="mg-pad">' + mastInner(ed, names) + '</div>' + folio(), { key: 'masthead' }));
+    var withEnd = L.phone || pages.length % 2 === 1;
+    var mast = add(page('mg-mast', '<div class="mg-pad">' + mastInner(ed, names, !withEnd) + '</div>' + folio(), { key: 'masthead' }));
 
     var tiles = ed.map(function (sec) { return '<i style="background:' + esc(sec.color) + '"></i>'; }).join('');
-    add(page('mg-end',
+    if (withEnd) add(page('mg-end',
       '<div class="mg-pad">' +
         (UPCOMING
           ? '<p class="mg-end-big">12<span>.</span>15</p><p class="mg-end-t">Every story in this edition goes live on ' + esc(UPCOMING) + ' at catalyst-magazine.com. Subscribe, and we&rsquo;ll send it to you the day it&rsquo;s out.</p>' +
@@ -731,7 +727,8 @@
   }
   // a masthead set the way magazines set theirs: the nameplate, then a centred
   // column of titles in small capitals over the names, then the colophon
-  function mastInner(ed, names) {
+  // `cta`: when the closing page is left out (see buildPages), the masthead carries its Subscribe
+  function mastInner(ed, names, cta) {
     return '<div class="mg-mast-top"><img src="/NewLogoShape-128.webp" alt="" width="128" height="128" decoding="async">' +
         '<p class="mg-mast-name">The Catalyst</p><p class="mg-mast-tag">STEM in the Nation&rsquo;s Capital</p></div>' +
       '<div class="mg-mast-g"><h3>Editors-in-Chief</h3>' + EDITORS_IN_CHIEF.map(function (n) { return '<p class="mg-mast-big">' + esc(n) + '</p>'; }).join('') + '</div>' +
@@ -739,31 +736,10 @@
         return '<p>' + esc(sec.editor) + '<span class="mg-mast-sec" style="--sec:' + esc(sec.color) + '">' + esc(sec.name) + '</span></p>';
       }).join('') + '</div>' +
       '<div class="mg-mast-g"><h3>Writers</h3><p class="mg-mast-run">' + names.map(function (n) { return '<span>' + esc(n) + '</span>'; }).join(' ') + '</p></div>' +
+      (cta ? '<div class="mg-mast-cta"><p>' + (UPCOMING ? 'Every story goes live on ' + esc(UPCOMING) + '.' : 'Every story is live now.') + '</p>' +
+        '<button type="button" class="mg-btn is-solid" data-subscribe>Subscribe</button></div>' : '') +
       '<p class="mg-mast-note"><i>The Catalyst</i> is Washington, D.C.&rsquo;s student-run science magazine. ' + esc(EDITION) + ', No. 06' +
         (UPCOMING ? ', out ' + esc(UPCOMING) : '') + ', at catalyst-magazine.com. Pictures inside the stories are credited where they appear.</p>';
-  }
-
-  // a quote, word for word from the story that just ended, where a section needs to open on a left page
-  function pullPage(sec, s, pull) {
-    return page('mg-pull',
-      '<div class="mg-pad">' +
-        '<span class="mg-pull-mark" aria-hidden="true">&ldquo;</span>' +
-        '<blockquote class="mg-pull-q"><p>' + esc(pull.q) + '</p></blockquote>' +
-        '<p class="mg-pull-who"><b>' + esc(pull.who) + '</b>' + (pull.where ? '<span>' + esc(pull.where) + '</span>' : '') + '</p>' +
-        '<button type="button" class="mg-pull-from" data-go="' + s.at + '"><span>From</span> ' + esc(s.title) + ' <span>&middot; ' + esc(s.by) + '</span></button>' +
-      '</div>' + folio(esc(sec.name)), { color: sec.color, key: 'pull:' + s.slug });
-  }
-
-  // a house page, where a spread needs to start on the left
-  function filler() {
-    return page('mg-house',
-      '<div class="mg-pad">' +
-        '<p class="mg-house-k">The Catalyst</p>' +
-        '<p class="mg-house-h">Science, from the city where it&rsquo;s <em>decided.</em></p>' +
-        '<p class="mg-house-t">Get every edition, and the stories in between, in your inbox. Free, and only when there&rsquo;s something worth reading.</p>' +
-        '<button type="button" class="mg-btn is-light" data-subscribe>Subscribe</button>' +
-        '<p class="mg-house-u">catalyst-magazine.com</p>' +
-      '</div>', { key: 'house' });
   }
 
   /* ---------- the reader ---------- */
@@ -810,8 +786,8 @@
     var pw = landscape ? Math.min(ah * r, aw / 2) : Math.min(ah * r, aw);
     pw = Math.max(220, Math.floor(pw));
     var k = 1 + (RATIO / r - 1) * 0.75;
-    // body type: two columns on a big page, one on a small one
-    var cols = !phone && pw >= 470 ? 2 : 1;
+    // body type: two columns, as in print, on every page bigger than a phone's (John, Dec 11)
+    var cols = !phone && pw >= 340 ? 2 : 1;
     var fs = cols === 2 ? Math.max(12, Math.min(14.2, pw * 0.0232)) : (phone ? Math.max(13.2, Math.min(15.4, pw * 0.039)) : Math.max(12.6, Math.min(15.2, pw * 0.0282)));
     fs = Math.round(fs * 10) / 10;
     return { pw: pw, ph: Math.floor(pw / r), landscape: landscape, phone: phone, k: Math.round(k * 100) / 100, cols: cols, fs: fs, line: fs * 1.5 };

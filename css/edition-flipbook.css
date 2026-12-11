@@ -609,59 +609,34 @@ html.fb-open, html.fb-open body { overflow: hidden; }
 /* a squarish photo in a wide column: the text runs beside it */
 .mg-col .mg-fig.is-wrap { float: right; width: 50%; margin: 1.02em 0 .7em 1.25em; }   /* top lines up with the next paragraph's first line */
 .mg-col .mg-fig.is-wrap .mg-fig-img { max-height: none; }
-.mg-col .mg-fig.is-wrap figcaption { font-size: .7em; }
+.mg-col .mg-fig.is-wrap figcaption { font-size: .62em; }
 .mg-fig-img { position: relative; width: 100%; overflow: hidden; }
 .mg-fig-img img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; }
 /* caption under the picture, and above it, flush right, the credit: one short line in small
    capitals, as magazines set it ("Photo: Name/Agency", "Courtesy of …", "Source: …") */
-.mg-fig figcaption { display: flex; flex-direction: column; margin-top: .45em; font: 400 .74em/1.45 var(--wx-sans); color: #4a5163; text-align: left; text-wrap: pretty; }
+.mg-fig figcaption { display: flex; flex-direction: column; margin-top: .45em; font: 400 .64em/1.42 var(--wx-sans); color: #4a5163; text-align: left; text-wrap: pretty; }
 .mg-fig figcaption b { font-weight: 600; color: #10213a; }
 .mg-fig figcaption em, .mg-fig figcaption i { font-style: italic; }
 .mg-fig figcaption a { color: inherit; }
-.mg-fig-c { order: -1; margin: 0 0 .5em; font: 500 .8em/1.3 var(--wx-sans); letter-spacing: .08em; text-transform: uppercase; text-align: right; text-wrap: balance; color: #8d8573; }
+.mg-fig-c { order: -1; margin: 0 0 .5em; font: 500 .82em/1.3 var(--wx-sans); letter-spacing: .06em; text-transform: uppercase; text-align: right; text-wrap: balance; color: #8d8573; }
 .mg-fig .mg-fig-c i { font-style: normal; }
 .mg-fig .mg-fig-c a { color: inherit; text-decoration: none; }
 .mg-fig .mg-fig-c a:hover, .mg-fig .mg-fig-c a:focus-visible { text-decoration: underline; text-decoration-color: currentColor; text-underline-offset: 2px; }
-.mg-fig-n { margin-top: .4em; font-size: .8em; line-height: 1.4; color: #8d8573; }
+.mg-fig-n { margin-top: .4em; font-size: .9em; line-height: 1.4; color: #8d8573; }
 .mg-fig.is-col .mg-fig-img { max-height: calc(var(--ph, 700px) * .42); }
+/* finished pictures (tools/retouch.py): a chart or map is printed onto the paper, so its white
+   drops out; cut-out portraits and objects stand on the page, an object with a soft shadow */
+.mg-fig.is-graphic .mg-fig-img img { mix-blend-mode: multiply; }
+.mg-fig.is-cutout .mg-fig-img, .mg-fig.is-object .mg-fig-img { overflow: visible; }
+.mg-fig.is-object .mg-fig-img img { filter: drop-shadow(0 .9em 1.1em rgba(40, 28, 12, .24)) drop-shadow(0 .15em .25em rgba(40, 28, 12, .18)); }
 .mg-top:not(:empty) { margin-bottom: 3cqw; padding-bottom: 2.6cqw; border-bottom: 1px solid rgba(28, 37, 55, .14); }
 .mg-top .mg-fig { width: min(100%, calc(var(--ph, 700px) * .44 * var(--r, 1.5))); margin: 0 auto; }
 .mg-top .mg-fig + .mg-fig { margin-top: 2.6cqw; }
 .mg-top .mg-fig-img { max-height: calc(var(--ph, 700px) * .44); }
 .mg-top .mg-fig.is-portrait { width: 100%; display: grid; grid-template-columns: 40% minmax(0, 1fr); align-items: end; gap: 3.4cqw; }
 .mg-top .mg-fig.is-portrait .mg-fig-img { max-height: calc(var(--ph, 700px) * .34); }
-.mg-top .mg-fig.is-portrait figcaption { margin: 0 0 .2em; font-size: .82em; }
+.mg-top .mg-fig.is-portrait figcaption { margin: 0 0 .2em; font-size: .72em; }
 .mg-top .mg-fig.is-portrait .mg-fig-c { order: 0; margin: .7em 0 0; text-align: left; }   /* beside a portrait the credit follows the caption */
-
-/* a quote page, where a section needs to open on a left page */
-.mg-pull .mg-pad { justify-content: center; padding: 12cqw 11cqw 14cqw; }
-.mg-pull .mg-in::before { content: ""; position: absolute; left: 11cqw; right: 11cqw; top: 9cqw; height: .45cqw; background: var(--sec); }
-.mg-pull-mark { display: block; height: 15cqw; margin-bottom: -2cqw; font: 400 calc(30cqw * var(--k))/1 var(--wx-serif); color: var(--sec); opacity: .9; }
-.mg-pull-q { margin: 0; }
-.mg-pull-q p { font: italic 400 calc(5.5cqw * var(--k))/1.24 var(--wx-serif); letter-spacing: -0.012em; color: #10213a; text-wrap: pretty; hanging-punctuation: first; }
-.mg-pull-who { margin-top: 5cqw !important; display: flex; flex-direction: column; gap: .8cqw; padding-left: 7cqw; position: relative; }
-.mg-pull-who::before { content: ""; position: absolute; left: 0; top: .62em; width: 5cqw; height: 1px; background: var(--sec); }
-.mg-pull-who b { font: 600 calc(2.5cqw * var(--k))/1.2 var(--wx-sans); color: #10213a; }
-.mg-pull-who span { font: 400 calc(2.1cqw * var(--k))/1.35 var(--wx-sans); color: #6f6757; }
-.mg-pull-from { position: absolute; left: 11cqw; right: 11cqw; bottom: 10cqw; padding: 2.2cqw 0 0; border: 0; border-top: 1px solid rgba(28, 37, 55, .16); background: none; text-align: left; cursor: pointer;
-  font: 600 calc(1.8cqw * var(--k))/1.35 var(--wx-sans); color: #10213a; }
-.mg-pull-from span { font-weight: 400; color: #7a7262; }
-.mg-pull-from span:first-child { font-weight: 600; letter-spacing: .2em; text-transform: uppercase; color: var(--sec); margin-right: .6em; }
-.mg-pull-from:hover { color: var(--sec); }
-.mg-pull-from:focus-visible { outline: 2px solid var(--sec); outline-offset: 3px; }
-
-/* a house page, where a section needs to open on a left page */
-.mg-house .mg-in { background: #10213a; color: #fbf2e1; }
-.mg-house .mg-in::before { content: ""; position: absolute; inset: 0; pointer-events: none;
-  background: radial-gradient(90% 60% at 20% 10%, rgba(232, 210, 138, .14), rgba(232, 210, 138, 0) 60%), radial-gradient(80% 60% at 90% 100%, rgba(0, 0, 0, .3), rgba(0, 0, 0, 0) 70%); }
-.mg-house .mg-pad { z-index: 1; justify-content: center; padding: 12cqw 10cqw; }
-.mg-house-k { font: 600 calc(1.8cqw * var(--k))/1 var(--wx-sans); letter-spacing: .24em; text-transform: uppercase; color: #9fb0c4; }
-.mg-house-h { margin-top: 4cqw !important; font: 600 calc(8.4cqw * var(--k))/1.02 var(--wx-sans); letter-spacing: -0.035em; color: #fbf2e1; text-wrap: balance; }
-.mg-house-h em { font: italic 400 1.06em/1 var(--wx-serif); color: #e8d28a; }
-.mg-house-t { margin-top: 4cqw !important; max-width: 62cqw; font: 400 calc(3cqw * var(--k))/1.5 var(--wx-serif); color: rgba(251, 242, 225, .82); }
-.mg-btn.is-light { align-self: flex-start; margin-top: 6cqw; background: #fbf2e1; border-color: #fbf2e1; color: #10213a; }
-.mg-house-u { position: absolute; left: 10cqw; bottom: 9cqw; font: 600 calc(1.7cqw * var(--k))/1 var(--wx-sans); letter-spacing: .2em; text-transform: uppercase; color: #9fb0c4; }
-.mg-house.--left::after { background: linear-gradient(270deg, rgba(0,0,0,.3), rgba(0,0,0,.06) 40%, rgba(0,0,0,0)); }
 
 /* masthead: set as magazines set theirs. The nameplate, then one centred
    column: each title in small capitals over its names, then the colophon */
@@ -681,6 +656,8 @@ html.fb-open, html.fb-open body { overflow: hidden; }
 .mg-mast-run span { display: inline-block; margin: 0; padding: 0 1.5cqw; white-space: nowrap; font: 500 calc(2.35cqw * var(--k))/1.65 var(--wx-sans); color: #10213a; }
 .mg-mast-note { margin-top: auto !important; max-width: 62cqw; padding-top: calc(3cqw * var(--k)); font: italic 400 calc(1.95cqw * var(--k))/1.5 var(--wx-serif); color: #7a7262; text-wrap: balance; }
 .mg-mast-note i { font-style: normal; }
+.mg-mast-cta { margin-top: calc(5cqw * var(--k)); display: flex; flex-direction: column; align-items: center; gap: calc(2cqw * var(--k)); }
+.mg-mast-cta p { font: italic 400 calc(2.3cqw * var(--k))/1.4 var(--wx-serif); color: #10213a; }
 
 /* the last page */
 .mg-end .mg-pad { justify-content: center; }
