@@ -595,8 +595,6 @@ html.fb-open, html.fb-open body { overflow: hidden; }
 .mg-col .mg-sh { margin: 1.75em 0 .4em; font: 600 1.06em/1.3 var(--wx-sans); letter-spacing: -0.012em; color: var(--sec); text-wrap: balance; }
 .mg-col > .mg-sh:first-child { margin-top: 0; }
 /* pull quotes */
-.mg-pq { margin: .8em 0 .9em; padding: .65em 0 .7em; border-top: .2em solid var(--sec); border-bottom: 1px solid rgba(28, 37, 55, .2); }
-.mg-col .mg-pq p { text-indent: 0; text-align: left; -webkit-hyphens: manual; hyphens: manual; font: italic 400 1.26em/1.32 var(--wx-serif); color: #10213a; }
 /* "Try it": the explainer's interactive demos */
 .mg-col p.mg-tryp { margin: .75em 0; text-indent: 0; text-align: left; }
 .mg-try { display: inline-flex; align-items: center; gap: .55em; max-width: 100%; padding: .45em .85em .45em .45em; border-radius: 999px; background: var(--sec); color: #fbf2e1; text-decoration: none; font: 500 .8em/1.25 var(--wx-sans); }
@@ -627,6 +625,30 @@ html.fb-open, html.fb-open body { overflow: hidden; }
 /* finished pictures (tools/retouch.py): a chart or map is printed onto the paper, so its white
    drops out; cut-out portraits and objects stand on the page, an object with a soft shadow */
 .mg-fig.is-graphic .mg-fig-img img { mix-blend-mode: multiply; }
+/* The Catalyst's own graphics may stand taller than a photo, so their type stays readable */
+.mg-top .mg-fig.is-big { width: min(100%, calc(var(--ph, 700px) * .6 * var(--r, 1.5))); }
+.mg-top .mg-fig.is-big .mg-fig-img, .mg-fig.is-col.is-big .mg-fig-img { max-height: calc(var(--ph, 700px) * .6); }
+.mg-col .mg-fig.is-big { width: min(100%, calc(var(--ph, 700px) * .6 * var(--r, 1.5))); }
+/* tap a chart, map or diagram to see it larger */
+.mg-zoom { position: absolute; inset: 0; cursor: zoom-in; -webkit-tap-highlight-color: transparent; }
+.mg-fig-row { order: -1; display: flex; align-items: baseline; justify-content: space-between; gap: 1em; margin: 0 0 .5em; }
+.mg-fig-row .mg-fig-c { order: 0; margin: 0; }
+.mg-zoom-t { flex: none; display: inline-flex; align-items: center; gap: .4em; margin: -.7em -.5em; padding: .7em .5em; border: 0; background: none; font: 600 .82em/1.3 var(--wx-sans); letter-spacing: .06em; text-transform: uppercase; color: var(--sec, #3b6e8f); cursor: zoom-in; -webkit-tap-highlight-color: transparent; }
+.mg-zoom-t svg { width: 1.15em; height: 1.15em; }
+.mg-zoom-t:hover { text-decoration: underline; text-underline-offset: 2px; }
+.mg-zoom-t:focus-visible { outline: 2px solid var(--sec, #3b6e8f); outline-offset: 1px; border-radius: 4px; }
+.fb-zoom { position: fixed; inset: 0; z-index: 60; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px; padding: 70px 16px 22px; background: rgba(7, 11, 20, .95); }
+@supports ((-webkit-backdrop-filter: blur(1px)) or (backdrop-filter: blur(1px))) { .fb-zoom { background: rgba(7, 11, 20, .86); -webkit-backdrop-filter: blur(8px); backdrop-filter: blur(8px); } }
+.fb-zoom[hidden] { display: none; }
+.fb-zoom-sc { isolation: isolate; max-width: min(1120px, 100%); border-radius: 10px; background: #f6efe1; padding: clamp(10px, 2.4vw, 28px); box-shadow: 0 30px 70px -24px rgba(0, 0, 0, .7); overflow: hidden; }
+.fb-zoom-img { display: block; max-width: 100%; max-height: calc(100dvh - 210px); width: auto; height: auto; margin: 0 auto; mix-blend-mode: multiply; cursor: zoom-in; }
+.fb-zoom.is-full .fb-zoom-sc { width: 100%; max-width: none; flex: 1; min-height: 0; overflow: auto; overscroll-behavior: contain; -webkit-overflow-scrolling: touch; }
+.fb-zoom.is-full .fb-zoom-img { max-width: none; max-height: none; width: max(100%, 780px); cursor: zoom-out; }
+.fb-zoom-cap { max-width: min(760px, 100%); margin: 0; font: 400 14px/1.45 var(--wx-sans); color: #e6dfd0; text-align: center; text-wrap: pretty; }
+.fb-zoom-x { position: absolute; top: 14px; right: 16px; }
+.fb-zoom-how { display: none; margin: 0; font: 500 12px/1.3 var(--wx-sans); letter-spacing: .04em; color: #a9a293; }
+@media (hover: none) { .fb-zoom:not(.is-full) .fb-zoom-how { display: block; } }
+
 .mg-fig.is-cutout .mg-fig-img, .mg-fig.is-object .mg-fig-img { overflow: visible; }
 .mg-fig.is-object .mg-fig-img img { filter: drop-shadow(0 .9em 1.1em rgba(40, 28, 12, .24)) drop-shadow(0 .15em .25em rgba(40, 28, 12, .18)); }
 .mg-top:not(:empty) { margin-bottom: 3cqw; padding-bottom: 2.6cqw; border-bottom: 1px solid rgba(28, 37, 55, .14); }

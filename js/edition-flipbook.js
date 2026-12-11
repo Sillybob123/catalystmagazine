@@ -36,7 +36,7 @@
   var book = document.querySelector('[data-wx-book]');
   if (!hits.length) return;
 
-  var DATA = '/edition-art/winter/2027/magazine.json?v=5';
+  var DATA = '/edition-art/winter/2027/magazine.json?v=6';
   var RATIO = 3584 / 4800;                  // the printed page: the cover's own proportions
   var REDUCED = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
   var UPCOMING = document.body.getAttribute('data-upcoming');
@@ -402,18 +402,27 @@
     // --r lets the figure take the picture's own width, so the caption lines up under it
     // kind: 'graphic' (a chart or map: its white drops into the paper), 'cutout' (a portrait
     // cut out of its backdrop), 'object' (a cut-out thing, with a soft shadow); tools/retouch.py
-    return el('<figure class="mg-fig' + (portrait ? ' is-portrait' : '') + (where ? ' is-' + where : '') + (b.kind ? ' is-' + b.kind : '') + '" style="--r:' + (b.iw / b.ih).toFixed(4) + '">' +
-      '<div class="mg-fig-img" style="aspect-ratio:' + b.iw + ' / ' + b.ih + '"><img src="' + esc(b.src) + '?v=1" alt="" loading="lazy" decoding="async" width="' + b.iw + '" height="' + b.ih + '"></div>' +
+    // charts, maps and diagrams open larger on a tap (on a phone their type is small); The
+    // Catalyst's own graphics ('big') may also stand taller on the page than a photo
+    var zg = b.kind === 'graphic';
+    var zoom = zg ? '<span class="mg-zoom" data-zoom aria-hidden="true"></span>' : '';
+    var credit = b.credit ? '<span class="mg-fig-c">' + b.credit + '</span>' : '';
+    // the credit line also carries "Enlarge" on the left (the picture itself opens too)
+    if (zg) credit = '<span class="mg-fig-row"><button type="button" class="mg-zoom-t" data-zoom aria-label="Enlarge this graphic">' + ICON_ZOOM + 'Enlarge</button>' + credit + '</span>';
+    return el('<figure class="mg-fig' + (portrait ? ' is-portrait' : '') + (where ? ' is-' + where : '') + (b.kind ? ' is-' + b.kind : '') + (b.big ? ' is-big' : '') + '" style="--r:' + (b.iw / b.ih).toFixed(4) + '">' +
+      '<div class="mg-fig-img" style="aspect-ratio:' + b.iw + ' / ' + b.ih + '"><img src="' + esc(b.src) + '?v=1" alt="' + esc(b.alt || '') + '" loading="lazy" decoding="async" width="' + b.iw + '" height="' + b.ih + '">' + zoom + '</div>' +
       // the credit is one small line set flush right under the picture (css puts it first);
       // it follows the caption in the markup so a screen reader hears the caption first
       '<figcaption><span class="mg-fig-t">' + (b.title ? '<b>' + esc(b.title) + '</b> ' : '') + (b.cap || '') + '</span>' +
-        (b.credit ? '<span class="mg-fig-c">' + b.credit + '</span>' : '') +
+        credit +
         (b.note ? '<span class="mg-fig-n">' + b.note + '</span>' : '') + '</figcaption>' +
     '</figure>');
   }
   function block(b) {
     if (b.t === 'h') return el('<h3 class="mg-sh">' + b.h + '</h3>');
-    if (b.t === 'q') return el('<blockquote class="mg-pq"><p>' + b.h + '</p></blockquote>');
+    // a quote the writer set on its own line reads as a paragraph, like every other
+    // story's quotes: no pulled-out display quote in one story only (John, Dec 11)
+    if (b.t === 'q') return el('<p>' + b.h + '</p>');
     if (b.t === 'ul') return el('<div class="mg-ul">' + b.h + '</div>');
     if (b.t === 'try') return el('<p class="mg-tryp"><a class="mg-try" href="' + esc(b.href) + '" target="_blank" rel="noopener"><span class="mg-try-k">Try it</span>' + esc(b.label) + OUT + '</a></p>');
     if (b.t === 'fig') return figure(b, 'col');
@@ -444,7 +453,8 @@
   // set one story into pages: its opening page, then text pages
   function setStory(sec, s, art, L, big, fit) {
     var pages = [], cur = null, ci = 0, held = [];
-    var queue = art.blocks.map(function (b) { return { b: b }; });
+    // a quote the writer set on its own line is set as a paragraph (and breaks across columns like one)
+    var queue = art.blocks.map(function (b) { return { b: b.t === 'q' ? { t: 'p', h: b.h } : b }; });
     // the end mark sits after the last paragraph
     for (var q = queue.length - 1; q >= 0; q--) if (queue[q].b.t === 'p') { queue[q].end = true; break; }
     var firstP = true;
@@ -797,6 +807,7 @@
   var ICON_GRID = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="4" width="6.5" height="6.5" rx="1.6"/><rect x="13.5" y="4" width="6.5" height="6.5" rx="1.6"/><rect x="4" y="13.5" width="6.5" height="6.5" rx="1.6"/><rect x="13.5" y="13.5" width="6.5" height="6.5" rx="1.6"/></svg>';
   var ICON_UP = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 15l6-6 6 6"/></svg>';
   var ICON_SHARE = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 15V3.5M7.5 8L12 3.5 16.5 8"/><path d="M8 11H6.5A1.5 1.5 0 0 0 5 12.5v6A1.5 1.5 0 0 0 6.5 20h11a1.5 1.5 0 0 0 1.5-1.5v-6a1.5 1.5 0 0 0-1.5-1.5H16"/></svg>';
+  var ICON_ZOOM = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 4h6v6M10 20H4v-6M20 4l-6.5 6.5M4 20l6.5-6.5"/></svg>';
   var ICON_X = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>';
 
   function buildDialog() {
@@ -824,6 +835,12 @@
         '<div class="fb-drawer-h"><p>In this issue</p><button type="button" class="fb-btn fb-drawer-x" aria-label="Close the list">' + ICON_X + '</button></div>' +
         '<nav class="fb-drawer-list"></nav>' +
       '</aside>' +
+      '<div class="fb-zoom" role="dialog" aria-modal="true" aria-label="The graphic, enlarged" hidden>' +
+        '<div class="fb-zoom-sc"><img class="fb-zoom-img" alt=""></div>' +
+        '<p class="fb-zoom-cap"></p>' +
+        '<p class="fb-zoom-how">Tap the graphic to see it larger</p>' +
+        '<button type="button" class="fb-btn fb-zoom-x" aria-label="Close the enlarged graphic">' + ICON_X + '</button>' +
+      '</div>' +
       '<div class="fb-measure" aria-hidden="true"></div>';
     document.body.appendChild(dlg);
     stage = dlg.querySelector('.fb-stage');
@@ -839,6 +856,7 @@
     dock = dlg.querySelector('.fb-dock');
     fly = dlg.querySelector('.fb-fly');
     wireDock();
+    wireZoom();
 
     dlg.querySelector('.fb-x').addEventListener('click', close);
     dlg.querySelector('.fb-share').addEventListener('click', share);
@@ -848,11 +866,12 @@
     nextBtn.addEventListener('click', function () { go(1); });
     dlg.addEventListener('close', onClosed);
     dlg.addEventListener('cancel', function (ev) {
-      if (!drawer.hidden) { ev.preventDefault(); toggleDrawer(false); }
+      if (zoomOpen()) { ev.preventDefault(); closeZoom(); }
+      else if (!drawer.hidden) { ev.preventDefault(); toggleDrawer(false); }
       else if (!fly.hidden) { ev.preventDefault(); closeFly(true); }
     });
     dlg.addEventListener('keydown', function (ev) {
-      if (!flip || !drawer.hidden) return;
+      if (!flip || !drawer.hidden || zoomOpen()) return;
       if (ev.target && ev.target.closest && ev.target.closest('.fb-drawer, .fb-fly')) return;
       if (ev.key === 'ArrowRight' || ev.key === 'PageDown') { ev.preventDefault(); go(1); }
       else if (ev.key === 'ArrowLeft' || ev.key === 'PageUp') { ev.preventDefault(); go(-1); }
@@ -884,6 +903,40 @@
         }
       }
     });
+  }
+
+  /* a chart, map or diagram, enlarged: fits the screen; a tap on it shows it larger still, to pan
+     around (a phone held upright). A tap beside it, the X or Escape closes it. */
+  var zoomEl, zoomBtn;
+  function zoomOpen() { return !!(zoomEl && !zoomEl.hidden); }
+  function wireZoom() {
+    zoomEl = dlg.querySelector('.fb-zoom');
+    var img = zoomEl.querySelector('.fb-zoom-img'), cap = zoomEl.querySelector('.fb-zoom-cap'), x = zoomEl.querySelector('.fb-zoom-x');
+    dlg.addEventListener('click', function (ev) {
+      var t = ev.target.closest && ev.target.closest('[data-zoom]');
+      if (!t || !dlg.contains(t) || zoomOpen()) return;
+      ev.preventDefault(); ev.stopPropagation();
+      var fig = t.closest('.mg-fig'), pic = fig && fig.querySelector('.mg-fig-img img');
+      if (!pic) return;
+      zoomBtn = t;
+      img.src = pic.currentSrc || pic.src;
+      img.alt = pic.alt || '';
+      var c = fig.querySelector('.mg-fig-t');
+      cap.textContent = c ? c.textContent : '';
+      zoomEl.classList.remove('is-full');
+      zoomEl.hidden = false;
+      dlg.classList.add('is-zoom');
+      x.focus({ preventScroll: true });
+    }, true);
+    img.addEventListener('click', function (ev) { ev.stopPropagation(); zoomEl.classList.toggle('is-full'); });
+    x.addEventListener('click', function (ev) { ev.stopPropagation(); closeZoom(); });
+    zoomEl.addEventListener('click', function (ev) { if (ev.target === zoomEl || ev.target === cap) closeZoom(); });
+  }
+  function closeZoom() {
+    if (!zoomOpen()) return;
+    zoomEl.hidden = true;
+    dlg.classList.remove('is-zoom');
+    if (zoomBtn && zoomBtn.isConnected) zoomBtn.focus({ preventScroll: true });
   }
 
   /* the "In this issue" list */
@@ -1391,7 +1444,7 @@
       if (s) s.scrollIntoView({ behavior: REDUCED ? 'auto' : 'smooth' });
     });
   }
-  function close() { if (dlg && dlg.open) { dlg.classList.remove('is-drawer'); drawer.hidden = true; scrim.hidden = true; closeFly(true); dlg.close(); } }
+  function close() { if (dlg && dlg.open) { closeZoom(); dlg.classList.remove('is-drawer'); drawer.hidden = true; scrim.hidden = true; closeFly(true); dlg.close(); } }
   function onClosed() {
     document.documentElement.classList.remove('fb-open');
     if (lastFocus && lastFocus.focus) lastFocus.focus({ preventScroll: true });
@@ -1517,7 +1570,7 @@
     function prev() { var S = spread(cur); if (S.l >= 0) animTo(S.l - 1); }
 
     /* the pointer */
-    var interactive = function (t) { return t && t.closest && t.closest('a, button, input, [data-go]'); };
+    var interactive = function (t) { return t && t.closest && t.closest('a, button, input, [data-go], [data-zoom]'); };
     function rel(e) { var r = root.getBoundingClientRect(); return { x: (e.clientX - r.left) / (r.width / 2) - 1, y: (e.clientY - r.top) / r.height }; }
     // near a fore-edge the page lifts a little
     function hover(e) {
@@ -1773,7 +1826,7 @@
     }
 
     /* fingers */
-    var interactive = function (t) { return t && t.closest && t.closest('a, button, input, [data-go]'); };
+    var interactive = function (t) { return t && t.closest && t.closest('a, button, input, [data-go], [data-zoom]'); };
     function down(e) {
       if (dead || (e.pointerType === 'mouse' && e.button !== 0)) return;
       if (T && T.anim) end(true);
