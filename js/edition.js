@@ -491,25 +491,43 @@
         document.body.appendChild(noteDlg);
         noteDlg.addEventListener('click', function (ev) { if (ev.target === noteDlg) noteDlg.close(); });
       }
-      // the letter takes its section's colour and art (the cover's panel)
-      var sec = part ? part.style.getPropertyValue('--sec') : '';
+      // the letter takes its section's colour and art (the cover's panel); a button outside
+      // a section (the editors' letter) carries its own --sec, data-art and data-wx-kicker
+      var host = part || btn;
+      var sec = host.style.getPropertyValue('--sec');
       if (sec) noteDlg.style.setProperty('--sec', sec); else noteDlg.style.removeProperty('--sec');
       var no = part ? ((part.querySelector('.wx-part-no') || {}).textContent || '') : '';
-      var art = part ? part.getAttribute('data-art') : '';
+      var art = host.getAttribute('data-art') || '';
       var t = document.createElement('div');
       t.innerHTML = tpl.innerHTML;
-      var face = t.querySelector('.wx-note-face'), title = t.querySelector('.wx-note-title'), name = t.querySelector('.wx-note-name');
-      var head = t.querySelector('.wx-note-head');
-      if (head) head.parentNode.removeChild(head);
+      var face = t.querySelector('.wx-note-face'), name = t.querySelector('.wx-note-name');
+      var title = t.querySelector('.wx-note-title') || t.querySelector('.wx-letter-head');
+      // the editors' letter: signed by several, so the header shows all their faces
+      var signers = [].slice.call(t.querySelectorAll('.wx-letter-signer'));
+      [t.querySelector('.wx-note-head'), title && title.classList.contains('wx-letter-head') ? title : null,
+       signers.length ? t.querySelector('.wx-note-kicker') : null].forEach(function (n) { if (n && n.parentNode) n.parentNode.removeChild(n); });
+      var by = '';
+      if (signers.length) {
+        var names = signers.map(function (g) { return (g.querySelector('.wx-note-name') || {}).textContent || ''; });
+        by = '<p class="wx-lt-by"><span class="wx-lt-faces">' + signers.map(function (g) {
+            var im = g.querySelector('img');
+            return im ? '<img src="' + im.getAttribute('src') + '" alt="" width="40" height="40">' : '';
+          }).join('') + '</span><span>' + names.slice(0, -1).join(', ') + ' and ' + names[names.length - 1] +
+          '<small>' + (btn.getAttribute('data-wx-role') || 'Editors') + '</small></span></p>';
+        name = null;
+      } else if (name) {
+        by = '<p class="wx-lt-by">' + (face ? '<img src="' + face.getAttribute('src') + '" alt="" width="40" height="40">' : '') + '<span>' + name.textContent + '<small>Section editor</small></span></p>';
+      }
+      var kicker = btn.getAttribute('data-wx-kicker') || ((no ? 'Section ' + no + ' &middot; ' : '') + 'A note from the editor');
       // the close button belongs to the dialog, so it stays in its top corner however the letter is laid out
       noteDlg.innerHTML =
         '<button type="button" class="wx-note-x" aria-label="Close the note">' + ICON_X + '</button>' +
         '<header class="wx-lt-hero">' +
           '<span class="wx-lt-snow" aria-hidden="true"></span>' +
           '<div class="wx-lt-hero-t">' +
-            '<p class="wx-lt-k">' + (no ? 'Section ' + no + ' &middot; ' : '') + 'A note from the editor</p>' +
+            '<p class="wx-lt-k">' + kicker + '</p>' +
             '<h3 class="wx-lt-title" id="wx-note-title">' + (title ? title.innerHTML : '') + '</h3>' +
-            (name ? '<p class="wx-lt-by">' + (face ? '<img src="' + face.getAttribute('src') + '" alt="" width="40" height="40">' : '') + '<span>' + name.textContent + '<small>Section editor</small></span></p>' : '') +
+            by +
           '</div>' +
           (art ? '<figure class="wx-lt-art" aria-hidden="true"><img src="' + art + '" alt="" decoding="async"></figure>' : '') +
         '</header>' +

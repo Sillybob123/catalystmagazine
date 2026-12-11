@@ -36,7 +36,7 @@
   var book = document.querySelector('[data-wx-book]');
   if (!hits.length) return;
 
-  var DATA = '/edition-art/winter/2027/magazine.json?v=6';
+  var DATA = '/edition-art/winter/2027/magazine.json?v=7';
   var RATIO = 3584 / 4800;                  // the printed page: the cover's own proportions
   var REDUCED = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
   var UPCOMING = document.body.getAttribute('data-upcoming');

@@ -632,7 +632,7 @@ html.fb-open, html.fb-open body { overflow: hidden; }
 /* tap a chart, map or diagram to see it larger */
 .mg-zoom { position: absolute; inset: 0; cursor: zoom-in; -webkit-tap-highlight-color: transparent; }
 .mg-fig-row { order: -1; display: flex; align-items: baseline; justify-content: space-between; gap: 1em; margin: 0 0 .5em; }
-.mg-fig-row .mg-fig-c { order: 0; margin: 0; }
+.mg-fig-row .mg-fig-c { order: 0; margin: 0 0 0 auto; flex: 0 1 auto; min-width: min(15em, 60%); }   /* a long credit wraps beside Enlarge, never into a sliver */
 .mg-zoom-t { flex: none; display: inline-flex; align-items: center; gap: .4em; margin: -.7em -.5em; padding: .7em .5em; border: 0; background: none; font: 600 .82em/1.3 var(--wx-sans); letter-spacing: .06em; text-transform: uppercase; color: var(--sec, #3b6e8f); cursor: zoom-in; -webkit-tap-highlight-color: transparent; }
 .mg-zoom-t svg { width: 1.15em; height: 1.15em; }
 .mg-zoom-t:hover { text-decoration: underline; text-underline-offset: 2px; }
